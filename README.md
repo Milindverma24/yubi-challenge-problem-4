@@ -123,3 +123,4 @@ tests/                       unit · invariants (Hypothesis) · adversarial · c
 ```
 
 Dependencies are pinned exactly, including transitive ones (`requirements.txt`; `pyproject.toml` mirrors them). The Tier‑2 model is trained deterministically and baked into the image at build time. Pin the base image by digest with `--build-arg PY_IMAGE=python:3.12-slim@sha256:…` if you need bit-exact OS layers.
+# yubi-challenge-problem-4
