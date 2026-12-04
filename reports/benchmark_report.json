@@ -58,16 +58,16 @@
   "day_replay": {
     "calls": 100000,
     "utterances": 1380308,
-    "end_to_end_wall_s": 27.449,
-    "audit_wall_s": 24.052,
-    "throughput_calls_per_s": 4157.6,
-    "throughput_utterances_per_s": 57387.7,
+    "end_to_end_wall_s": 25.055,
+    "audit_wall_s": 21.686,
+    "throughput_calls_per_s": 4611.3,
+    "throughput_utterances_per_s": 63650.8,
     "latency_us_per_call": {
-      "p50": 847.0,
-      "p95": 4254.0,
-      "p99": 11713.1,
-      "p99_9": 56709.0,
-      "max": 308381.0
+      "p50": 797.0,
+      "p95": 3809.0,
+      "p99": 9206.0,
+      "p99_9": 40029.2,
+      "max": 420053.0
     },
     "submitted": 100000,
     "ledger_entries": 100000,
@@ -193,16 +193,16 @@
   "heldout_adversarial": {
     "calls": 20000,
     "utterances": 266893,
-    "end_to_end_wall_s": 4.822,
-    "audit_wall_s": 4.117,
-    "throughput_calls_per_s": 4858.3,
-    "throughput_utterances_per_s": 64832.3,
+    "end_to_end_wall_s": 3.41,
+    "audit_wall_s": 2.783,
+    "throughput_calls_per_s": 7186.2,
+    "throughput_utterances_per_s": 95897.1,
     "latency_us_per_call": {
-      "p50": 848.0,
-      "p95": 3263.0,
-      "p99": 7611.0,
-      "p99_9": 51638.7,
-      "max": 216985.0
+      "p50": 743.0,
+      "p95": 2226.0,
+      "p99": 4026.0,
+      "p99_9": 9413.0,
+      "max": 19737.0
     },
     "submitted": 20000,
     "ledger_entries": 20000,
@@ -211,7 +211,7 @@
     "ledger_all_chains_valid": true,
     "ledger_global_merkle_root": "d350bb9b8b6982bd15f91acd6376d79bb8defd56096627e77e8547ef83790fbd",
     "max_queue_depth": 256,
-    "peak_rss_mb_per_worker": 88.5,
+    "peak_rss_mb_per_worker": 88.7,
     "actions": {
       "PASS": 7562,
       "HALT": 6599,
@@ -326,9 +326,9 @@
     "completed": 5000,
     "ledger_delta": 5000,
     "dropped": 0,
-    "drain_s": 3.102,
-    "single_process_calls_per_s": 1611.7,
-    "headroom_vs_50cps_peak": 32.2
+    "drain_s": 2.848,
+    "single_process_calls_per_s": 1755.4,
+    "headroom_vs_50cps_peak": 35.1
   },
   "streaming_batch_parity": {
     "calls": 500,
@@ -383,7 +383,7 @@
     "detected": true,
     "first_bad_seq": 157
   },
-  "total_runtime_s": 36.69,
+  "total_runtime_s": 32.55,
   "sample_data_audit": {
     "calls": 200,
     "exact_match": 198,

@@ -7,9 +7,9 @@ Environment: Python 3.12.16 · Linux-6.12.76-linuxkit-aarch64-with-glibc2.41 · 
 | metric | value |
 |---|---|
 | calls audited | 100,000 (1,380,308 utterances) |
-| audit wall time (slowest shard) · end-to-end incl. generation | 24.052 s · 27.449 s |
-| throughput | 4,157.6 calls/s · 57,387.7 utt/s |
-| per-call audit latency p50 / p95 / p99 / p99.9 | 847.0 / 4254.0 / 11713.1 / 56709.0 µs |
+| audit wall time (slowest shard) · end-to-end incl. generation | 21.686 s · 25.055 s |
+| throughput | 4,611.3 calls/s · 63,650.8 utt/s |
+| per-call audit latency p50 / p95 / p99 / p99.9 | 797.0 / 3809.0 / 9206.0 / 40029.2 µs |
 | dropped audits / engine failures | 0 / 0 |
 | ledger chains valid · global Merkle root | True · `4c120cabe841f4b4…` |
 | peak RSS per worker | 166.1 MB |
@@ -38,7 +38,7 @@ Macro-F1 **0.9762** · micro P/R 1.0/0.9579 · clean-call false-flag rate 0.0000
 
 ## Burst, parity, calibration, tamper drill
 
-* Burst: 5,000 calls at once into a 256-slot queue → max depth 256, dropped 0, 1,611.7 calls/s in ONE process (×32.2 the 50 cps peak).
+* Burst: 5,000 calls at once into a 256-slot queue → max depth 256, dropped 0, 1,755.4 calls/s in ONE process (×35.1 the 50 cps peak).
 * Streaming vs batch parity: 0 mismatches / 500 calls.
 * Tier-2 on held-out phrasings: top-1 acc 0.9444, ECE 0.0733 (temperature 1.1).
 * Tamper drill: flipped entry 157 → detected=True at seq 157.
@@ -52,4 +52,4 @@ Macro-F1 **0.9762** · micro P/R 1.0/0.9579 · clean-call false-flag rate 0.0000
 | (0.8,0.9] | 221 | 0.848 | 0.932 |
 | (0.9,1.0] | 681 | 0.959 | 0.978 |
 
-Total benchmark runtime: 36.69 s
+Total benchmark runtime: 32.55 s
