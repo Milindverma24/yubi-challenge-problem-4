@@ -656,6 +656,8 @@ In production it MUST come from a secret store and be rotated.
 
 The React + TypeScript console in `frontend/` is the ONLY user interface.
 There is no Python-rendered page, no template engine, and no second dashboard.
+The same app renders the landing page at `/` (section 42), and every rule
+below applies to it too.
 
 ```
 frontend/  (React 19, TypeScript strict, Vite)
@@ -717,7 +719,10 @@ Console rules:
 - The Agents badge counts quarantined builds. Badges are hidden while offline.
 - Keys 1–8 switch pages. They are ignored while typing in an input, select or textarea.
 - The route is in the URL hash (#/live), so pages can be linked and the back button works.
-- Changing page closes any open call drawer.
+- An empty or unknown hash opens the landing page (section 42). The sidebar brand links back to it. Keys 1–8 work there too.
+- Changing page closes any open call drawer and scrolls to the top.
+- The selected-page highlight is a single element that slides to the current item.
+- Page changes cross-fade through the View Transitions API where the browser has it. The sidebar is its own transition layer, so it holds still. Each page's blocks then rise 8 px into place, staggered by 40 ms. With reduced motion, changes are instant.
 
 
 ============================================================
@@ -1069,10 +1074,13 @@ Type, space, shape and motion:
 Sans      IBM Plex Sans 400/500/600 (UI text)
 Mono      IBM Plex Mono 400/500/600 (numbers, ids, hashes), tabular figures
 Sizes     11 (uppercase labels, +0.06em) · 12 · 13 (body) · 14 · 16 · 20 · 24
+          landing only: 32 (figures), display clamp(28–44), hero clamp(34–52)
 Spacing   4 px base: 4 8 12 16 20 24 32 40 48
 Radius    3 px controls, 4 px cards
 Shadow    one, only for floating layers (drawer, toast, tooltip)
-Motion    120 / 160 / 180 ms ease-out; all 0 ms under prefers-reduced-motion
+Motion    120 / 160 / 180 ms ease-out for controls; 280 ms --ease-spring
+          (0.22, 1, 0.36, 1) for page enter, drawer and nav highlight;
+          all 0 ms under prefers-reduced-motion
 Rows      36 px (dense 32 px); controls 32 px (small 28 px)
 ```
 
@@ -1267,11 +1275,12 @@ package.json, package-lock.json   exact versions only (no ^ or ~), lockfile comm
 vite.config.ts                    builds into ../src/ui (dashboard.html + assets/)
 dashboard.html                    Vite entry → <div id="root">
 src/main.tsx                      bundled fonts + tokens/base/components/pages CSS
-src/App.tsx                       shell, hash router, keys 1–8, call drawer
+src/App.tsx                       shell, hash router, view transitions, keys 1–8, call drawer
+src/landing/                      landing page (section 42): pixel engine, scenes, previews
 src/api/types.ts                  response types mirroring the FastAPI models
 src/api/client.ts                 typed fetch client, SSE + polling + offline watchdog
 src/lib/                          formatting, labels, routes, toasts, hooks
-src/styles/                       tokens.css · base.css · components.css · pages.css
+src/styles/                       tokens.css · base.css · components.css · pages.css · landing.css
 src/components/ui|charts|call|shell
 src/pages/                        one file per page (sections 26–33)
 ```
@@ -1306,3 +1315,54 @@ How the rules are checked (`tests/test_console_delivery.py`, run by `make run`):
 The no-invented-data rule (section 36) is upheld in review: every number on
 screen is traced to a field of an API response. The console has no
 fixtures, no mock module and no fallback values.
+
+
+============================================================
+42. LANDING PAGE
+============================================================
+
+`/` (an empty hash) opens a one-page introduction. It is built from the same
+React app, tokens and API client as the console and follows every rule in
+section 24: no invented numbers, no raw transcripts, no CDN, and a status
+colour always sits next to its word.
+
+```
+Nav        transparent over the hero, paper once scrolled. Section links scroll
+           without touching the hash (the hash is the router). "Open console"
+           goes to #/overview. Under 900 px a menu button opens it; Esc closes it.
+Hero       pixel-art scene, headline, two CTAs (console, live call), and three
+           chips from the overview feed: findings preferred, one chip
+           refreshed every 2.6 s. Hidden offline and under 1100 px.
+Facts      up to four figures from the stored benchmark report, captioned with
+           its source (make run or an in-app run) and "synthetic, an upper bound"
+How        the seven layers around one verdict. k and the window come from the
+           live breaker config; the ML halt bar comes from the compiled policy.
+Proof      three live panels: the Inspector on a fixed example, the latest
+           call halted by a rule (redacted turns), and the ledger head
+Policy     tabs (validate · hot reload · pinned per call) over the compiled
+           policy: its id, reload count and rate bands
+Catches    word grid; each outlined word maps to the category that catches it
+```
+
+Pixel art (`src/landing/pixel.ts`, `scenes.ts`):
+- It is drawn at runtime on canvases at ¼ resolution (⅓ under 700 px) and scaled up with `image-rendering: pixelated`.
+- It uses seeded noise, 4×4 Bayer dithering and a flat palette. There are no image files.
+- The top sky bands are dark enough for white text (≥ 4.5:1 down to 355 px).
+- The scene's bottom edge dissolves into the paper colour pixel by pixel.
+
+Motion:
+
+```
+Parallax     five layers move at 0.5 / 0.42 / 0.3 / 0.12 / 0 of the scroll,
+             snapped to whole art pixels. The hero copy fades as it leaves.
+Reveal       each section fades up 28 px the first time it enters the viewport
+Ambient      clouds drift in 4 px steps; the phone's waveform steps; the active
+             orbit spoke flows; the policy tab shows its auto-advance timer
+Live panels  load when first seen. Later updates tint the new row; they never
+             re-run the entry cascade.
+Reduced      prefers-reduced-motion turns off parallax, reveals, ambient loops
+             and auto-advance. Everything is visible and static.
+```
+
+If the API is unreachable, each panel says "Start the auditor with make serve
+to see this live." instead of showing a figure.

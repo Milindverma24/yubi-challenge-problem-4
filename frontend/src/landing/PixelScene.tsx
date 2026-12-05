@@ -1,0 +1,133 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useReducedMotion } from "./motion";
+import { drawBand, drawHero, LAYERS, type LayerName, type Rect } from "./scenes";
+
+/** Scroll factor per layer: far layers sink faster, so they appear to move less. */
+const PARALLAX: Partial<Record<LayerName, number>> = { sky: 0.5, clouds: 0.42, far: 0.3, near: 0.12 };
+
+interface Geo {
+  W: number;
+  H: number;
+  px: number;
+  screen?: Rect;
+}
+
+/**
+ * A procedurally drawn pixel-art backdrop. Layers are low-resolution canvases
+ * scaled with `image-rendering: pixelated`; the hero variant parallaxes on
+ * scroll, snapped to the pixel grid so the art stays crisp.
+ */
+export function PixelScene({ variant, className = "", children }: { variant: "hero" | "band"; className?: string; children?: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvases = useRef<Partial<Record<LayerName, HTMLCanvasElement | null>>>({});
+  const layerEls = useRef<Partial<Record<LayerName, HTMLDivElement | null>>>({});
+  const [geo, setGeo] = useState<Geo | null>(null);
+  const reduced = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let timer = 0;
+    let last = "";
+    const draw = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width < 1 || height < 1) return;
+      const mobile = width < 700;
+      const px = mobile ? 3 : 4;
+      const W = Math.ceil(width / px);
+      const H = Math.ceil(height / px);
+      const key = `${W}x${H}`;
+      if (key === last) return;
+      last = key;
+      const scene = variant === "hero" ? drawHero(W, H, px, mobile) : drawBand(W, H, px, mobile);
+      for (const name of LAYERS) {
+        const c = canvases.current[name];
+        const r = scene.layers[name];
+        if (c && r) r.paint(c);
+      }
+      setGeo({ W, H, px, screen: scene.screen });
+    };
+    draw();
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(draw, 120);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [variant]);
+
+  useEffect(() => {
+    if (variant !== "hero" || reduced || !geo) return;
+    let raf = 0;
+    const apply = () => {
+      raf = 0;
+      const el = box.current;
+      if (!el) return;
+      const y = Math.max(0, window.scrollY);
+      if (y > el.offsetHeight + 200) return;
+      for (const [name, f] of Object.entries(PARALLAX) as [LayerName, number][]) {
+        const layer = layerEls.current[name];
+        // snap to whole art pixels so the scaled-up pixels never shimmer
+        if (layer) layer.style.transform = `translate3d(0, ${Math.round((y * f) / geo.px) * geo.px}px, 0)`;
+      }
+      el.style.setProperty("--scroll", String(Math.min(1, y / Math.max(1, el.offsetHeight * 0.7))));
+    };
+    const on = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", on);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [variant, reduced, geo]);
+
+  const size = geo ? { width: geo.W * geo.px, height: geo.H * geo.px } : undefined;
+  const present = variant === "hero" ? LAYERS : LAYERS.filter((l) => l !== "far");
+
+  return (
+    <div ref={box} className={`px-scene px-${variant} ${className}`}>
+      <div className="px-layers" aria-hidden="true">
+        {present.map((name) => (
+          <div
+            key={name}
+            ref={(e) => {
+              layerEls.current[name] = e;
+            }}
+            className={`px-layer px-${name}`}
+          >
+            <canvas
+              ref={(e) => {
+                canvases.current[name] = e;
+              }}
+              style={size}
+            />
+            {name === "near" && geo?.screen && (
+              <div
+                className="px-wave"
+                style={
+                  {
+                    left: geo.screen.x * geo.px,
+                    top: geo.screen.y * geo.px,
+                    width: geo.screen.w * geo.px,
+                    height: geo.screen.h * geo.px,
+                    "--px": `${geo.px}px`,
+                  } as CSSProperties
+                }
+              >
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <i key={i} style={{ "--i": i } as CSSProperties} />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}

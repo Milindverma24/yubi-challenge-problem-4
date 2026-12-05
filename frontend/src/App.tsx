@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useOverviewStream } from "./api/client";
 import { CallDrawer } from "./components/call/CallDrawer";
 import { Sidebar } from "./components/shell/Sidebar";
@@ -6,6 +7,8 @@ import { PageHeader, ToastViewport } from "./components/ui";
 import { fmtClock, fmtInt } from "./lib/format";
 import { isTypingTarget } from "./lib/hooks";
 import { go, readRoute, ROUTES, type Route } from "./lib/routes";
+import { Landing } from "./landing/Landing";
+import { prefersReducedMotion } from "./landing/motion";
 import { Agents } from "./pages/Agents";
 import { Benchmark } from "./pages/Benchmark";
 import { Calls } from "./pages/Calls";
@@ -21,11 +24,26 @@ export function App() {
   const { data, conn, updatedAt } = useOverviewStream();
   const stale = conn === "offline";
 
-  // Hash routing; changing page always closes the call drawer.
+  const routeRef = useRef(route);
+
+  // Hash routing; changing page always closes the call drawer. A real page
+  // change cross-fades through the View Transitions API where the browser has
+  // it and the user has not asked for reduced motion; otherwise it is instant.
   useEffect(() => {
     const on = () => {
-      setRoute(readRoute());
-      setCallId(null);
+      const next = readRoute();
+      const changed = next !== routeRef.current;
+      routeRef.current = next;
+      const apply = () => {
+        setRoute(next);
+        setCallId(null);
+        if (changed) window.scrollTo(0, 0);
+      };
+      if (changed && "startViewTransition" in document && !prefersReducedMotion()) {
+        document.startViewTransition(() => flushSync(apply));
+      } else {
+        apply();
+      }
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -44,7 +62,8 @@ export function App() {
 
   useEffect(() => {
     const cur = ROUTES.find((r) => r.id === route);
-    document.title = cur ? `${cur.title} · Yubi Voice Guard` : "Yubi Voice Guard";
+    document.title = cur ? `${cur.title} · Yubi Voice Guard` : "Yubi Voice Guard · audits every call your voice agents make";
+    document.documentElement.dataset.view = route === "home" ? "landing" : "console";
   }, [route]);
 
   const openCall = useCallback((id: string) => setCallId(id), []);
@@ -68,6 +87,16 @@ export function App() {
     </>
   );
 
+  if (route === "home") {
+    return (
+      <>
+        <Landing data={data} conn={conn} openCall={openCall} />
+        {callId && <CallDrawer callId={callId} onClose={closeCall} />}
+        <ToastViewport />
+      </>
+    );
+  }
+
   return (
     <div className="app">
       <a className="sr-only" href="#main">
@@ -75,7 +104,7 @@ export function App() {
       </a>
       <Sidebar route={route} data={data} conn={conn} updatedAt={updatedAt} />
       <main className="main" id="main">
-        <div className={`page ${stale ? "is-stale" : ""}`}>
+        <div key={route} className={`page ${stale ? "is-stale" : ""}`}>
           <PageHeader title={cur.title} description={cur.description} actions={meta} />
           {route === "overview" && <Overview data={data} stale={stale} updatedAt={updatedAt} openCall={openCall} />}
           {route === "calls" && <Calls openCall={openCall} />}

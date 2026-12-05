@@ -103,6 +103,8 @@ The global Merkle root of the 100k replay is identical on macOS and in the Linux
 
 ## Console (`make serve`, then open <http://localhost:8000>)
 
+`/` opens a short landing page: what Voice Guard does, with live panels fed by the same API (an Inspector run, the latest call halted by a rule, the ledger head, the compiled policy and the last benchmark report). The console starts at `/#/overview`.
+
 The React + TypeScript console in `frontend/` is the only UI. There is no Python-rendered page and no template engine. Vite builds it into `src/ui/`: `dashboard.html` plus hashed JS, CSS and fonts in `assets/`. That build is committed, and FastAPI serves those files as they are next to the JSON/SSE API. Neither `make run` nor the Docker image needs Node. Old links (`/ui`, `/dashboard`) redirect to `/`. Fonts are bundled and nothing loads from a CDN; `tests/test_console_delivery.py` checks this.
 
 | page | what it is for |
@@ -126,7 +128,7 @@ Screenshots at 1440×900, captured from a running `make serve` with synthetic tr
 | ![Agents](docs/screenshots/agents-1440.png) Agents | ![Live call](docs/screenshots/live-1440.png) Live call |
 | ![Inspector](docs/screenshots/inspect-1440.png) Inspector | ![Ledger](docs/screenshots/ledger-1440.png) Ledger |
 | ![Policy](docs/screenshots/policy-1440.png) Policy | ![Benchmark](docs/screenshots/benchmark-1440.png) Benchmark |
-| ![Call drawer](docs/screenshots/drawer-1440.png) Call drawer | |
+| ![Call drawer](docs/screenshots/drawer-1440.png) Call drawer | ![Landing page](docs/screenshots/landing-1440.png) Landing page |
 
 ## Policy
 
@@ -146,7 +148,7 @@ src/engine/audit_ledger.py   hash chain, Merkle proofs, HMAC checkpoints
 src/simulator/               phrase bank (train/held-out split), generator, benchmark
 src/ui/                      committed console build (dashboard.html + assets/) and the console API's service helpers
 frontend/                    React + TypeScript source of the console (Vite; tokens, components/ui, pages)
-docs/screenshots/            console at 1440×900
+docs/screenshots/            console and landing page at 1440×900
 tests/                       unit · invariants (Hypothesis) · adversarial · concurrency · API/UI
 ```
 

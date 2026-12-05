@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Conn } from "../../api/client";
 import type { Overview } from "../../api/types";
 import { fmtClock } from "../../lib/format";
@@ -10,11 +11,28 @@ export function Sidebar({ route, data, conn, updatedAt }: { route: Route; data: 
   const open = data?.breakers_summary.open ?? 0;
   const ledgerBroken = data ? !data.ledger_summary.ok : false;
   const offline = conn === "offline";
+  const navRef = useRef<HTMLElement>(null);
+  const [mark, setMark] = useState<{ y: number; h: number; ready: boolean } | null>(null);
+
+  // One highlight slides between items instead of each item drawing its own.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const place = () => {
+      const el = nav.querySelector<HTMLElement>('.nav-item[aria-current="page"]');
+      if (!el) return setMark(null);
+      setMark((m) => ({ y: el.offsetTop, h: el.offsetHeight, ready: m !== null }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [route]);
 
   return (
     <div className="sidebar-col">
     <aside className="sidebar" aria-label="Primary">
-      <div className="brand">
+      <a className="brand" href="#/" aria-label="Voice Guard home">
         <span className="brand-mark">
           <BrandMark />
         </span>
@@ -22,9 +40,16 @@ export function Sidebar({ route, data, conn, updatedAt }: { route: Route; data: 
           <div className="brand-name">Voice Guard</div>
           <div className="brand-sub">Yubi · agent safety</div>
         </div>
-      </div>
+      </a>
 
-      <nav className="nav" aria-label="Sections">
+      <nav className="nav" aria-label="Sections" ref={navRef}>
+        {mark && (
+          <span
+            className={`nav-mark ${mark.ready ? "is-ready" : ""}`}
+            aria-hidden="true"
+            style={{ transform: `translateY(${mark.y}px)`, height: mark.h }}
+          />
+        )}
         {NAV.map((g) => (
           <div key={g.group} role="group" aria-labelledby={`nav-${g.group}`}>
             <div className="nav-group micro" id={`nav-${g.group}`}>

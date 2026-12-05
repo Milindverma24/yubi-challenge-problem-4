@@ -87,6 +87,8 @@
   --fs-16: 16px;
   --fs-20: 20px;
   --fs-24: 24px;
+  --fs-32: 32px;            /* landing figures                                 */
+  --fs-display: clamp(28px, 3.3vw, 44px); /* landing section headings      */
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -106,6 +108,8 @@
   --dur: 160ms;
   --dur-slow: 180ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); /* fast start, long settle  */
+  --dur-enter: 280ms;       /* page enter, drawer, nav indicator            */
 
   /* ---- layout ------------------------------------------------------------ */
   --sidebar-w: 232px;
@@ -123,5 +127,6 @@
     --dur-fast: 0ms;
     --dur: 0ms;
     --dur-slow: 0ms;
+    --dur-enter: 0ms;
   }
 }

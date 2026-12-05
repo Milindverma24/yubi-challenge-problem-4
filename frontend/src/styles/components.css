@@ -30,6 +30,16 @@
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand .brand-mark {
+  transition: transform var(--dur-enter) var(--ease-spring);
+}
+
+.brand:hover .brand-mark {
+  transform: translateX(-2px);
 }
 
 .brand-mark {
@@ -58,10 +68,38 @@
 }
 
 .nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: var(--sp-2) var(--sp-2) var(--sp-4);
   gap: 1px;
+}
+
+/* the selected-page highlight: one element that slides to the current item */
+.nav-mark {
+  position: absolute;
+  top: 0;
+  left: var(--sp-2);
+  right: var(--sp-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 var(--hairline) var(--rule);
+  pointer-events: none;
+}
+
+.nav-mark::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.nav-mark.is-ready {
+  transition: transform var(--dur-enter) var(--ease-spring), height var(--dur-enter) var(--ease-spring);
 }
 
 .nav-group {
@@ -82,6 +120,7 @@
   font-size: var(--fs-13);
   text-align: left;
   position: relative;
+  z-index: 1;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
@@ -91,21 +130,9 @@
 }
 
 .nav-item[aria-current="page"] {
-  background: var(--surface);
+  background: transparent;
   color: var(--ink-1);
   font-weight: var(--fw-medium);
-  box-shadow: inset 0 0 0 var(--hairline) var(--rule);
-}
-
-.nav-item[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
 }
 
 .nav-key {
@@ -541,7 +568,7 @@
   font-weight: var(--fw-medium);
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .btn:hover:not(:disabled) {
@@ -551,6 +578,7 @@
 
 .btn:active:not(:disabled) {
   background: var(--surface-3);
+  transform: translateY(1px);
 }
 
 .btn:disabled {
@@ -1053,7 +1081,7 @@
   z-index: 41;
   display: flex;
   flex-direction: column;
-  animation: slide-in var(--dur-slow) var(--ease-out);
+  animation: slide-in var(--dur-enter) var(--ease-spring);
 }
 
 .drawer-h {
@@ -1075,7 +1103,7 @@
 }
 
 @keyframes slide-in {
-  from { transform: translateX(24px); opacity: 0; }
+  from { transform: translateX(40px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
@@ -1965,4 +1993,60 @@
 .mix-empty {
   flex: 1;
   background: var(--surface-3);
+}
+
+/* ================================================================ page motion */
+
+/* Each page's blocks rise in once when the page is opened (the page is keyed
+   by route). `backwards` fill: nothing keeps a transform after it ends, so
+   fixed-position popovers inside a page are never re-anchored. */
+.page > * {
+  animation: page-rise var(--dur-enter) var(--ease-spring) backwards;
+}
+
+.page > :nth-child(2) { animation-delay: 40ms; }
+.page > :nth-child(3) { animation-delay: 80ms; }
+.page > :nth-child(4) { animation-delay: 120ms; }
+.page > :nth-child(n + 5) { animation-delay: 160ms; }
+
+@keyframes page-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* View Transitions (App.tsx): the sidebar is its own layer so it stays put
+   while the page cross-fades; it slides in when coming from the landing page. */
+.sidebar {
+  view-transition-name: sidebar;
+}
+
+::view-transition-old(root) {
+  animation: vt-out 140ms var(--ease-out) both;
+}
+
+::view-transition-new(root) {
+  animation: vt-in 240ms var(--ease-out) both;
+}
+
+::view-transition-group(sidebar) {
+  animation-duration: 0s;
+}
+
+::view-transition-new(sidebar):only-child {
+  animation: vt-side-in var(--dur-enter) var(--ease-spring) both;
+}
+
+::view-transition-old(sidebar):only-child {
+  animation: vt-out 160ms var(--ease-out) both;
+}
+
+@keyframes vt-out {
+  to { opacity: 0; }
+}
+
+@keyframes vt-in {
+  from { opacity: 0; }
+}
+
+@keyframes vt-side-in {
+  from { opacity: 0; transform: translateX(-24px); }
 }

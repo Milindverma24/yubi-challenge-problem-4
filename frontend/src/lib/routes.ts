@@ -1,4 +1,5 @@
-export type Route = "overview" | "calls" | "agents" | "live" | "inspect" | "ledger" | "policy" | "benchmark";
+/** `home` is the landing page; the other eight are console pages. */
+export type Route = "home" | "overview" | "calls" | "agents" | "live" | "inspect" | "ledger" | "policy" | "benchmark";
 
 export interface RouteInfo {
   id: Route;
@@ -33,13 +34,15 @@ export const NAV: { group: string; items: RouteInfo[] }[] = [
   },
 ];
 
+/** Console pages only, in sidebar order (keys 1–8). */
 export const ROUTES: RouteInfo[] = NAV.flatMap((g) => g.items);
 
+/** An empty or unknown hash is the landing page. */
 export function readRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, "").split(/[?/]/)[0] as Route;
-  return ROUTES.some((r) => r.id === h) ? h : "overview";
+  return ROUTES.some((r) => r.id === h) ? h : "home";
 }
 
 export const go = (r: Route) => {
-  window.location.hash = `/${r}`;
+  window.location.hash = r === "home" ? "/" : `/${r}`;
 };
