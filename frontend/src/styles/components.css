@@ -1850,6 +1850,9 @@
   overflow-wrap: anywhere;
 }
 
+/* figures in a key/value list may wrap between groups instead of overflowing */
+.kv dd.num { white-space: normal; }
+
 .kv.compact {
   gap: 4px var(--sp-3);
 }
@@ -1907,8 +1910,8 @@
   background: var(--ink-3);
 }
 
+/* Fill colour follows the server's breaker state only; there is no client-side warning level. */
 .meter.b-OPEN .meter-fill { background: var(--halt); }
-.meter.warn .meter-fill { background: var(--escalate); }
 
 /* live dot: the only thing that may animate continuously, and it doesn't pulse */
 .live-dot {

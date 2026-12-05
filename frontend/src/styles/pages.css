@@ -358,15 +358,6 @@
   border-right: var(--hairline) solid var(--rule);
 }
 
-.table td.weak {
-  color: var(--ink-1);
-  font-weight: var(--fw-semibold);
-  background: var(--surface-2);
-}
-
-.weak-mark {
-  font-size: 10px;
-}
 
 .check-badge {
   width: 84px;

@@ -55,16 +55,16 @@ export function Agents() {
   };
 
   const cols: Column<AgentRow>[] = [
-    { key: "agent", header: "Agent build", render: (r) => r.agent_id, mono: true, truncate: true, width: "24%" },
-    { key: "state", header: "Breaker", render: (r) => <BreakerStateTag state={r.state} />, width: 120 },
+    { key: "agent", header: "Agent build", render: (r) => r.agent_id, mono: true, truncate: true, width: "22%" },
+    { key: "state", header: "Breaker", render: (r) => <BreakerStateTag state={r.state} />, width: 112 },
     {
       key: "crit",
       header: "Criticals in window",
-      width: "24%",
+      width: "22%",
       render: (r) => {
         const pct = k ? Math.min(1, r.window_criticals / k) : 0;
         return (
-          <div className={`meter b-${r.state} ${r.state !== "OPEN" && pct > 0.6 ? "warn" : ""}`}>
+          <div className={`meter b-${r.state}`}>
             <div className="meter-track" aria-hidden="true">
               <div className="meter-fill" style={{ width: `${pct * 100}%` }} />
             </div>
@@ -75,8 +75,8 @@ export function Agents() {
         );
       },
     },
-    { key: "calls", header: "Calls", render: (r) => fmtInt(r.calls), align: "right", width: 80 },
-    { key: "halt", header: "Halted", render: (r) => fmtInt(r.halt), align: "right", width: 80 },
+    { key: "calls", header: "Calls", render: (r) => fmtInt(r.calls), align: "right", width: 64 },
+    { key: "halt", header: "Halted", render: (r) => fmtInt(r.halt), align: "right", width: 64 },
     {
       key: "last",
       header: "Last verdict",
@@ -134,7 +134,7 @@ export function Agents() {
               error={fleet.error}
               onRetry={() => void fleet.reload()}
               maxHeight="calc(100vh - 300px)"
-              minWidth={720}
+              minWidth={640}
               empty={{
                 title: filter === "risk" ? "No build is at risk" : "No agent has made a call yet",
                 hint: filter === "risk" ? "Every build is closed with zero criticals in its window. Run the drill to watch a breaker trip." : "Start traffic on the Overview.",

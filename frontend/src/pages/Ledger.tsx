@@ -51,7 +51,7 @@ export function Ledger({ openCall }: { openCall: (id: string) => void }) {
   const total = p?.filtered_total ?? 0;
 
   const cols: Column<LedgerEntry>[] = [
-    { key: "seq", header: "#", render: (e) => e.seq, align: "right", width: 72 },
+    { key: "seq", header: "#", render: (e) => e.seq, align: "right", width: 64 },
     {
       key: "call",
       header: "Call",
@@ -63,7 +63,7 @@ export function Ledger({ openCall }: { openCall: (id: string) => void }) {
       ),
       width: "26%",
     },
-    { key: "verdict", header: "Verdict", render: (e) => <VerdictBadge action={e.payload.action} />, width: 124 },
+    { key: "verdict", header: "Verdict", render: (e) => <VerdictBadge action={e.payload.action} />, width: 112 },
     {
       key: "findings",
       header: "Findings",
@@ -167,7 +167,7 @@ export function Ledger({ openCall }: { openCall: (id: string) => void }) {
               loading={page.loading}
               error={p ? null : page.error}
               onRetry={() => void page.reload()}
-              minWidth={720}
+              minWidth={640}
               maxHeight="calc(100vh - 360px)"
               empty={{ title: action || q ? "No entry matches this filter" : "The ledger is empty", hint: "Every audited call appends exactly one entry." }}
             />

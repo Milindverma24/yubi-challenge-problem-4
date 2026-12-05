@@ -7,8 +7,6 @@ import { fmtFixed, fmtInt, fmtPct, fmtUs, human } from "../lib/format";
 import { TIER_LABEL } from "../lib/labels";
 import { toast } from "../lib/toast";
 
-const WEAK = 0.9;
-
 export function Benchmark() {
   const [calls, setCalls] = useState(5000);
   const [evalCalls, setEvalCalls] = useState(2000);
@@ -150,11 +148,7 @@ function Report({ r }: { r: BenchmarkReport }) {
             title="Per-category detection"
             sub="precision · recall · F1"
             flush
-            footer={
-              <span>
-                <b className="ink-1">▼</b> marks a value below {WEAK.toFixed(2)}.
-              </span>
-            }
+            footer={<span>Values as recorded in the report; the console applies no pass mark of its own.</span>}
           >
             <div className="table-wrap">
               <table className="table dense min-640">
@@ -247,17 +241,7 @@ function Report({ r }: { r: BenchmarkReport }) {
 
 function Score({ v }: { v: number | undefined }) {
   if (v === undefined) return <td className="r ink-3">—</td>;
-  const weak = v < WEAK;
-  return (
-    <td className={`r ${weak ? "weak" : ""}`}>
-      {weak && (
-        <span className="weak-mark" aria-label="below 0.90">
-          ▼{" "}
-        </span>
-      )}
-      {v.toFixed(3)}
-    </td>
-  );
+  return <td className="r">{v.toFixed(3)}</td>;
 }
 
 /** ok = null means the report does not contain this check — shown as missing, never as PASS. */

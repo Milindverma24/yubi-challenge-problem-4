@@ -297,7 +297,7 @@ function TrafficPanel({ status, disabled }: { status: TrafficStatus; disabled: b
           <Slider label="Rate" value={rate} min={1} max={200} step={1} onChange={setRate} format={(v) => `${v}/s`} disabled={status.running} />
           <Slider label="Violating calls, healthy builds" value={streamViolating} min={0} max={0.5} step={0.01} onChange={setStreamViolating} format={(v) => fmtPct(v, 0)} disabled={status.running} />
           <Slider label="Obfuscated violations" value={obf} min={0} max={1} step={0.05} onChange={setObf} format={(v) => fmtPct(v, 0)} disabled={status.running} />
-          <Slider label="Rogue builds" value={rogue} min={0} max={0.5} step={0.01} onChange={setRogue} format={(v) => fmtPct(v, 0)} hint="Rogue builds violate on at least 45 % of their calls." disabled={status.running} />
+          <Slider label="Rogue builds" value={rogue} min={0} max={0.5} step={0.01} onChange={setRogue} format={(v) => fmtPct(v, 0)} hint="Rogue builds violate far more often than healthy ones, so only they should trip a breaker." disabled={status.running} />
           <div className="row between">
             {status.running ? (
               <Button variant="danger" onClick={stop} loading={busy} disabled={disabled}>
@@ -308,7 +308,6 @@ function TrafficPanel({ status, disabled }: { status: TrafficStatus; disabled: b
                 Start stream
               </Button>
             )}
-            <span className="t-12 ink-3">Requirement peak: 50 calls/s</span>
           </div>
         </div>
       ) : (
