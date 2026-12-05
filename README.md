@@ -21,8 +21,9 @@ If the Docker daemon isn't running, `make run` falls back to a local virtualenv 
 | command | what it does |
 |---|---|
 | `make run` | everything above (Docker, or local venv as fallback) |
-| `make docker-serve` / `make serve` | API + operator console on <http://localhost:8000> |
+| `make docker-serve` / `make serve` | API + React console on <http://localhost:8000> |
 | `make test` · `make benchmark` · `make typecheck` | suite only · benchmark only · `mypy --strict` |
+| `make ui` | rebuild the React console into `src/ui/` (needs Node; `make run` and Docker never do) |
 | `python -m src.main audit FILE.jsonl` | audit any JSONL file of transcripts → verdicts JSONL (stdout) |
 | `BENCH_CALLS=20000 make run` | smaller replay for slow machines |
 
@@ -102,7 +103,7 @@ The global Merkle root of the 100k replay is identical on macOS and in the Linux
 
 ## Console (`make serve`, then open <http://localhost:8000>)
 
-The operator console is a React + TypeScript app in `frontend/`, built with Vite. The production build is committed to `src/ui/`: `dashboard.html` plus hashed files in `assets/`. FastAPI serves it directly, so neither `make run` nor the Docker image needs Node. It works offline because fonts are bundled and nothing loads from a CDN.
+The React + TypeScript console in `frontend/` is the only UI. There is no Python-rendered page and no template engine. Vite builds it into `src/ui/`: `dashboard.html` plus hashed JS, CSS and fonts in `assets/`. That build is committed, and FastAPI serves those files as they are next to the JSON/SSE API. Neither `make run` nor the Docker image needs Node. Old links (`/ui`, `/dashboard`) redirect to `/`. Fonts are bundled and nothing loads from a CDN; `tests/test_console_delivery.py` checks this.
 
 | page | what it is for |
 |---|---|
@@ -113,9 +114,19 @@ The operator console is a React + TypeScript app in `frontend/`, built with Vite
 | Inspector | Runs one utterance through every detector: the normalised views, checksum candidates, rate quotes, and classifier probabilities against their thresholds |
 | Ledger | Chain status, entries, a Merkle inclusion proof for any entry, a tamper drill on a copy of the chain, and HMAC checkpoints |
 | Policy | YAML editor that validates as you type, publish with hot reload, and the compiled view: rate bands, classifier labels, flow rules |
-| Benchmark | The last `make run` report: replay vs. held-out results, per-category P/R/F1, a calibration reliability diagram and the invariant checks. Smaller runs can be started in-app |
+| Benchmark | The last `make run` report: replay vs. held-out results, per-category P/R/F1, a calibration reliability diagram and the `make run` gates. Smaller runs can be started in-app |
 
-The live updates use server-sent events (`/v1/stream/events`), with polling as a fallback. Number keys 1–8 switch pages. To change the UI, run `make ui-dev` (Vite on :5173, proxying the API on :8000), then `make ui` to rebuild into `src/ui/`. Both need Node 20.19+ or 22.12+.
+The console shows only what the API returns. It never computes a verdict, threshold or count itself, and it has no mock data. Transcripts are always redacted. Live data arrives by server-sent events (`/v1/stream/events`, every 0.75 s), with 2 s polling as a fallback. If the API stops responding, the sidebar says **offline** and the figures grey out with the time they were frozen. Number keys 1–8 switch pages. To change the UI, run `make ui-dev` (Vite on :5173, proxying the API on :8000), then `make ui` to rebuild into `src/ui/` and commit the result. Both need Node 20.19+ or 22.12+.
+
+Screenshots at 1440×900, captured from a running `make serve` with synthetic traffic:
+
+| | |
+|---|---|
+| ![Overview](docs/screenshots/overview-1440.png) Overview | ![Calls](docs/screenshots/calls-1440.png) Calls |
+| ![Agents](docs/screenshots/agents-1440.png) Agents | ![Live call](docs/screenshots/live-1440.png) Live call |
+| ![Inspector](docs/screenshots/inspect-1440.png) Inspector | ![Ledger](docs/screenshots/ledger-1440.png) Ledger |
+| ![Policy](docs/screenshots/policy-1440.png) Policy | ![Benchmark](docs/screenshots/benchmark-1440.png) Benchmark |
+| ![Call drawer](docs/screenshots/drawer-1440.png) Call drawer | |
 
 ## Policy
 
@@ -133,8 +144,9 @@ src/engine/tier2_semantic.py hashed-feature LR, calibration, auto-thresholds
 src/engine/pipeline.py       sessions, fusion, breaker, async bounded pipeline
 src/engine/audit_ledger.py   hash chain, Merkle proofs, HMAC checkpoints
 src/simulator/               phrase bank (train/held-out split), generator, benchmark
-src/ui/                      built console (dashboard.html + assets/) and UI service helpers
-frontend/                    React + TypeScript source for the console (Vite)
+src/ui/                      committed console build (dashboard.html + assets/) and the console API's service helpers
+frontend/                    React + TypeScript source of the console (Vite; tokens, components/ui, pages)
+docs/screenshots/            console at 1440×900
 tests/                       unit · invariants (Hypothesis) · adversarial · concurrency · API/UI
 ```
 

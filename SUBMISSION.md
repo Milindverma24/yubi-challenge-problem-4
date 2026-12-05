@@ -20,7 +20,7 @@ Voice agents handle 100k financial calls/day (1.16 cps average, 50+ cps peaks). 
 **Trade-off:** deterministic first (auditable, fast); ML adds paraphrase recall. ML-only criticals *escalate* rather than hang up: a false halt costs a customer call.
 
 ## 3. User Interface
-A prebuilt React console (offline, no Node needed): live SSE telemetry, turn-by-turn call streaming, redacted call traces, an utterance inspector, breaker drills, Merkle-proof ledger explorer, policy hot reload, benchmark results.
+React console, the only UI, served prebuilt by FastAPI, so `make run`/Docker never need Node. Shows API data only, always redacted, with an explicit offline state: live telemetry, call streaming, traces, inspector, breaker drills, Merkle ledger, policy hot reload, benchmarks.
 
 ## 4. System Architecture & Technical Approach
 - **Normaliser:** NFKC, homoglyphs, zero-width, leetspeak, letter-spacing, ASR fillers, spoken numbers ("twenty nine point five per cent" → 29.5).
