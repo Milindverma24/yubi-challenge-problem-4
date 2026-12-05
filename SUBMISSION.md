@@ -70,3 +70,6 @@ At 10× load the bottlenecks are Python CPU per turn (~70 µs) and the in-memory
 3. **Guessed breaker threshold.** It quarantined 127 of 384 healthy agents; replaced with the binomial-derived k.
 4. **Stale model cache key.** Stale weights were served after logic changes; the key now hashes whole module sources.
 5. **Traps.** YAML parsed `no` as false; locally imported annotations made every POST return 422; opentelemetry 1.46 broke fastapi. Each is now pinned or regression-tested.
+
+
+
