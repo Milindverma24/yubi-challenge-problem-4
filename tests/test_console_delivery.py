@@ -116,13 +116,16 @@ def test_no_python_ui_or_template_engine_imported() -> None:
 
 
 def test_no_ui_framework_in_pinned_requirements() -> None:
-    for req in ("requirements.txt", "requirements-dev.txt"):
+    # requirements-dev.txt (static analysis only) is not copied into the Docker image.
+    reqs = [ROOT / "requirements.txt", *[p for p in [ROOT / "requirements-dev.txt"] if p.exists()]]
+    assert reqs[0].exists()
+    for req in reqs:
         names = {
             re.split(r"[=<>!~ ]", line.strip(), maxsplit=1)[0].lower().replace("_", "-")
-            for line in (ROOT / req).read_text(encoding="utf-8").splitlines()
+            for line in req.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
-        assert not names & {m for m in FORBIDDEN_MODULES if "." not in m}, req
+        assert not names & {m for m in FORBIDDEN_MODULES if "." not in m}, req.name
 
 
 def test_build_makes_no_external_requests() -> None:
