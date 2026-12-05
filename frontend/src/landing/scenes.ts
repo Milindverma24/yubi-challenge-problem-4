@@ -16,10 +16,18 @@ export interface Rect {
   h: number;
 }
 
+export interface LaptopGeo {
+  lid: Rect;
+  screen: Rect;
+  deck: Rect;
+}
+
 export interface Scene {
   layers: Partial<Record<LayerName, Raster>>;
-  /** Phone screen, in logical pixels, for the animated waveform overlay. */
+  /** Laptop display, in logical pixels, for the animated waveform & audit overlay. */
   screen?: Rect;
+  /** Full laptop geometry (lid, screen, deck) for stepped pixel-art motion overlays. */
+  laptop?: LaptopGeo;
 }
 
 const SKY = ["#1559c0", "#1a60c6", "#1f67cc", "#246ed1", "#2a76d6", "#3a86de", "#4f98e6", "#68aaed", "#80b9f0"].map(hex);
@@ -39,10 +47,16 @@ const P = {
   farLeaf: ["#4f9a53", "#5aa65a", "#67b161", "#79bf68"].map(hex),
   bark: ["#3f2b1c", "#553a25", "#6c4b2e", "#855d37"].map(hex),
   path: ["#a8834f", "#c19a62", "#d6b277"].map(hex),
-  phone: hex("#1d2431"),
-  phoneEdge: hex("#3a4760"),
+  chassis: hex("#1d2431"),
+  chassisMid: hex("#283244"),
+  chassisEdge: hex("#3a4760"),
+  hinge: hex("#131822"),
+  key: hex("#4c5b77"),
+  trackpad: hex("#1a2230"),
   screen: hex("#2b4f8c"),
+  screenDark: hex("#1c3666"),
   screenHi: hex("#4a6fb0"),
+  cam: hex("#80b9f0"),
   flower: ["#f6e7a1", "#ffffff", "#d9c9f5"].map(hex),
   stem: hex("#3b8834"),
   paper: hex("#f4f3ee"),
@@ -167,24 +181,90 @@ function flowers(r: Raster, x0: number, x1: number, top: (x: number) => number, 
   }
 }
 
-function phone(r: Raster, cx: number, baseY: number, pw: number, ph: number): Rect {
-  const x0 = Math.round(cx - pw / 2);
-  const y0 = Math.round(baseY - ph);
-  // soft ground shadow
-  for (let i = -3; i < pw + 3; i++) r.set(x0 + i, baseY, P.shadow);
-  for (let i = -1; i < pw + 1; i++) r.set(x0 + i, baseY + 1, P.shadow);
-  for (let y = 0; y < ph; y++)
-    for (let x = 0; x < pw; x++) {
-      const corner = (x === 0 || x === pw - 1) && (y === 0 || y === ph - 1);
-      if (corner) continue;
-      r.set(x0 + x, y0 + y, x === 0 || y === 0 ? P.phoneEdge : P.phone);
+function laptop(r: Raster, cx: number, baseY: number, lw: number, lh: number, dh: number): LaptopGeo {
+  const x0 = Math.round(cx - lw / 2);
+  const hingeY = Math.round(baseY - dh);
+  const y0 = hingeY - lh;
+  const maxFlare = Math.min(3, Math.max(1, dh - 2));
+
+  // Soft ground shadow beneath the flared base
+  for (let i = -maxFlare - 2; i < lw + maxFlare + 2; i++) r.set(x0 + i, baseY, P.shadow);
+  for (let i = -maxFlare; i < lw + maxFlare; i++) r.set(x0 + i, baseY + 1, P.shadow);
+
+  // Upright lid with rounded top corners and top-left rim highlight
+  for (let y = 0; y < lh; y++) {
+    for (let x = 0; x < lw; x++) {
+      if ((x === 0 || x === lw - 1) && y === 0) continue;
+      const isEdge = x === 0 || y === 0;
+      r.set(x0 + x, y0 + y, isEdge ? P.chassisEdge : P.chassis);
     }
-  const s = { x: x0 + 2, y: y0 + 4, w: pw - 4, h: ph - 9 };
+  }
+  // Centered webcam pixel on top bezel
+  r.rect(Math.round(cx) - 1, y0 + 1, 2, 1, P.cam);
+
+  // Cobalt display + inner titlebar + subtle bottom inner shade
+  const s: Rect = { x: x0 + 2, y: y0 + 3, w: lw - 4, h: lh - 4 };
   r.rect(s.x, s.y, s.w, s.h, P.screen);
   r.rect(s.x, s.y, s.w, 1, P.screenHi);
-  r.rect(x0 + Math.round(pw / 2) - 2, y0 + 2, 4, 1, P.phoneEdge);
-  r.rect(x0 + Math.round(pw / 2) - 2, y0 + ph - 3, 4, 1, P.phoneEdge);
-  return s;
+  r.rect(s.x, s.y + 1, s.w, 2, P.screenDark);
+  r.rect(s.x, s.y + s.h - 1, s.w, 1, P.screenDark);
+
+  // Hinge seam with bright side end-caps
+  r.rect(x0, hingeY, lw, 1, P.hinge);
+  r.rect(x0 + 1, hingeY, 2, 1, P.chassisEdge);
+  r.rect(x0 + lw - 3, hingeY, 2, 1, P.chassisEdge);
+
+  // Angled perspective keyboard deck
+  for (let row = 1; row < dh; row++) {
+    const isLip = row === dh - 2;
+    const isUnder = row === dh - 1;
+    const flare = isUnder ? Math.max(1, maxFlare - 1) : Math.min(maxFlare, row);
+    const rx0 = x0 - flare;
+    const rw = lw + flare * 2;
+    const ry = hingeY + row;
+
+    if (isUnder) {
+      r.rect(rx0, ry, rw, 1, P.chassis);
+      continue;
+    }
+    if (isLip) {
+      r.rect(rx0, ry, rw, 1, P.chassisEdge);
+      const notchW = rw >= 30 ? 6 : 4;
+      r.rect(Math.round(cx - notchW / 2), ry, notchW, 1, P.hinge);
+      continue;
+    }
+
+    // Main keyboard deck surface with bevelled edges
+    r.rect(rx0, ry, rw, 1, P.chassisMid);
+    r.set(rx0, ry, P.chassisEdge);
+    r.set(rx0 + rw - 1, ry, P.chassis);
+
+    if (row === 1) {
+      for (let kx = rx0 + 3; kx < rx0 + rw - 3; kx += 3) {
+        r.rect(kx, ry, 2, 1, P.key);
+      }
+    } else if (row === 2) {
+      const spW = rw >= 30 ? 8 : 6;
+      const spX = Math.round(cx - spW / 2);
+      for (let kx = rx0 + 2; kx < rx0 + rw - 3; kx += 3) {
+        if (kx + 1 >= spX && kx < spX + spW) continue;
+        r.rect(kx, ry, 2, 1, P.key);
+      }
+      r.rect(spX, ry, spW, 1, P.key);
+    } else {
+      // Palm rest + centered trackpad
+      const tpW = rw >= 30 ? 8 : 6;
+      const tpX = Math.round(cx - tpW / 2);
+      r.rect(tpX, ry, tpW, 1, P.trackpad);
+      if (row === 3) r.rect(tpX, ry, tpW, 1, P.chassisEdge);
+    }
+  }
+
+  return {
+    lid: { x: x0, y: y0, w: lw, h: lh },
+    screen: s,
+    deck: { x: x0 - maxFlare, y: hingeY + 1, w: lw + maxFlare * 2, h: dh - 1 },
+  };
 }
 
 /** Paper-coloured dissolve: `fromTop` eats down from y0, otherwise up from the bottom. */
@@ -246,9 +326,10 @@ export function drawHero(W: number, H: number, px: number, mobile: boolean, seed
     canopy(near, rx - 26, H * 0.02, H * 0.13, rand, P.leaf, seed + 9);
   }
   flowers(near, 0, W, top, H, Math.round(W * 0.18), rand);
-  const pw = mobile ? 12 : 14;
-  const ph = mobile ? 22 : 26;
-  const screen = phone(near, Math.round(W * (mobile ? 0.7 : 0.7)), Math.round(H * (mobile ? 0.9 : 0.87)), pw, ph);
+  const lw = mobile ? 24 : 32;
+  const lh = mobile ? 15 : 19;
+  const dh = mobile ? 5 : 6;
+  const laptopGeo = laptop(near, Math.round(W * (mobile ? 0.7 : 0.72)), Math.round(H * (mobile ? 0.9 : 0.88)), lw, lh, dh);
 
   const fg = new Raster(W, H);
   const bushes: [number, number, number][] = mobile
@@ -271,7 +352,7 @@ export function drawHero(W: number, H: number, px: number, mobile: boolean, seed
   }
   dissolve(fg, W, H - 1, mobile ? 12 : 16, false, seed + 30, [P.grass[3], P.grass[4], P.leaf[3]]);
 
-  return { layers: { sky, clouds, far, near, fg }, screen };
+  return { layers: { sky, clouds, far, near, fg }, screen: laptopGeo.screen, laptop: laptopGeo };
 }
 
 /** The blue policy band: sky, side trees, ragged paper edges top and bottom. */

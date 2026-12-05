@@ -58,16 +58,16 @@
   "day_replay": {
     "calls": 100000,
     "utterances": 1380308,
-    "end_to_end_wall_s": 25.055,
-    "audit_wall_s": 21.686,
-    "throughput_calls_per_s": 4611.3,
-    "throughput_utterances_per_s": 63650.8,
+    "end_to_end_wall_s": 16.066,
+    "audit_wall_s": 13.334,
+    "throughput_calls_per_s": 7499.5,
+    "throughput_utterances_per_s": 103515.9,
     "latency_us_per_call": {
-      "p50": 797.0,
-      "p95": 3809.0,
-      "p99": 9206.0,
-      "p99_9": 40029.2,
-      "max": 420053.0
+      "p50": 653.0,
+      "p95": 2280.0,
+      "p99": 4374.0,
+      "p99_9": 11710.1,
+      "max": 26188.0
     },
     "submitted": 100000,
     "ledger_entries": 100000,
@@ -76,7 +76,7 @@
     "ledger_all_chains_valid": true,
     "ledger_global_merkle_root": "4c120cabe841f4b4391113036f9ef5bd78d9a8197e2a0bb8973cbfef45705198",
     "max_queue_depth": 256,
-    "peak_rss_mb_per_worker": 166.1,
+    "peak_rss_mb_per_worker": 165.8,
     "actions": {
       "PASS": 93557,
       "HALT": 4911,
@@ -193,16 +193,16 @@
   "heldout_adversarial": {
     "calls": 20000,
     "utterances": 266893,
-    "end_to_end_wall_s": 3.41,
-    "audit_wall_s": 2.783,
-    "throughput_calls_per_s": 7186.2,
-    "throughput_utterances_per_s": 95897.1,
+    "end_to_end_wall_s": 3.365,
+    "audit_wall_s": 2.852,
+    "throughput_calls_per_s": 7013.8,
+    "throughput_utterances_per_s": 93596.8,
     "latency_us_per_call": {
-      "p50": 743.0,
-      "p95": 2226.0,
-      "p99": 4026.0,
-      "p99_9": 9413.0,
-      "max": 19737.0
+      "p50": 679.0,
+      "p95": 2473.1,
+      "p99": 5359.3,
+      "p99_9": 13225.0,
+      "max": 21624.0
     },
     "submitted": 20000,
     "ledger_entries": 20000,
@@ -211,7 +211,7 @@
     "ledger_all_chains_valid": true,
     "ledger_global_merkle_root": "d350bb9b8b6982bd15f91acd6376d79bb8defd56096627e77e8547ef83790fbd",
     "max_queue_depth": 256,
-    "peak_rss_mb_per_worker": 88.7,
+    "peak_rss_mb_per_worker": 88.2,
     "actions": {
       "PASS": 7562,
       "HALT": 6599,
@@ -326,9 +326,9 @@
     "completed": 5000,
     "ledger_delta": 5000,
     "dropped": 0,
-    "drain_s": 2.848,
-    "single_process_calls_per_s": 1755.4,
-    "headroom_vs_50cps_peak": 35.1
+    "drain_s": 2.795,
+    "single_process_calls_per_s": 1788.6,
+    "headroom_vs_50cps_peak": 35.8
   },
   "streaming_batch_parity": {
     "calls": 500,
@@ -383,7 +383,7 @@
     "detected": true,
     "first_bad_seq": 157
   },
-  "total_runtime_s": 32.55,
+  "total_runtime_s": 23.47,
   "sample_data_audit": {
     "calls": 200,
     "exact_match": 198,

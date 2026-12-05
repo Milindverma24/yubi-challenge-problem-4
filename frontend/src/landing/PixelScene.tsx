@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "./motion";
-import { drawBand, drawHero, LAYERS, type LayerName, type Rect } from "./scenes";
+import { drawBand, drawHero, LAYERS, type LaptopGeo, type LayerName, type Rect } from "./scenes";
 
 /** Scroll factor per layer: far layers sink faster, so they appear to move less. */
 const PARALLAX: Partial<Record<LayerName, number>> = { sky: 0.5, clouds: 0.42, far: 0.3, near: 0.12 };
@@ -10,6 +10,7 @@ interface Geo {
   H: number;
   px: number;
   screen?: Rect;
+  laptop?: LaptopGeo;
 }
 
 /**
@@ -45,7 +46,7 @@ export function PixelScene({ variant, className = "", children }: { variant: "he
         const r = scene.layers[name];
         if (c && r) r.paint(c);
       }
-      setGeo({ W, H, px, screen: scene.screen });
+      setGeo({ W, H, px, screen: scene.screen, laptop: scene.laptop });
     };
     draw();
     const ro = new ResizeObserver(() => {
@@ -106,23 +107,73 @@ export function PixelScene({ variant, className = "", children }: { variant: "he
               }}
               style={size}
             />
-            {name === "near" && geo?.screen && (
-              <div
-                className="px-wave"
-                style={
-                  {
-                    left: geo.screen.x * geo.px,
-                    top: geo.screen.y * geo.px,
-                    width: geo.screen.w * geo.px,
-                    height: geo.screen.h * geo.px,
-                    "--px": `${geo.px}px`,
-                  } as CSSProperties
-                }
-              >
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <i key={i} style={{ "--i": i } as CSSProperties} />
-                ))}
-              </div>
+            {name === "near" && geo?.laptop && (
+              <>
+                <div
+                  className="px-laptop-screen"
+                  style={
+                    {
+                      left: geo.laptop.screen.x * geo.px,
+                      top: geo.laptop.screen.y * geo.px,
+                      width: geo.laptop.screen.w * geo.px,
+                      height: geo.laptop.screen.h * geo.px,
+                      "--px": `${geo.px}px`,
+                    } as CSSProperties
+                  }
+                >
+                  <div className="px-scanline" />
+                  <div className="px-scr-top">
+                    <span className="px-led" />
+                    <span className="px-scr-title" />
+                    <span className="px-cursor" />
+                  </div>
+                  <div className="px-scr-body">
+                    <div className="px-wave">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <i key={i} style={{ "--i": i } as CSSProperties} />
+                      ))}
+                    </div>
+                    <div className="px-audit-rows">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="px-audit-row" style={{ "--r": i } as CSSProperties}>
+                          <span className="px-r-dot" />
+                          <span className="px-r-bar" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div
+                  className="px-laptop-deck"
+                  style={
+                    {
+                      left: geo.laptop.deck.x * geo.px,
+                      top: geo.laptop.deck.y * geo.px,
+                      width: geo.laptop.deck.w * geo.px,
+                      height: geo.laptop.deck.h * geo.px,
+                      "--px": `${geo.px}px`,
+                    } as CSSProperties
+                  }
+                >
+                  <span className="px-key px-key-a" />
+                  <span className="px-key px-key-b" />
+                  <span className="px-chassis-led" />
+                </div>
+                <div
+                  className="px-signals"
+                  style={
+                    {
+                      left: (geo.laptop.lid.x + geo.laptop.lid.w - 6) * geo.px,
+                      top: (geo.laptop.lid.y - 6) * geo.px,
+                      "--px": `${geo.px}px`,
+                    } as CSSProperties
+                  }
+                >
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="px-sig" style={{ "--s": i } as CSSProperties} />
+                  ))}
+                </div>
+              </>
             )}
           </div>
         ))}

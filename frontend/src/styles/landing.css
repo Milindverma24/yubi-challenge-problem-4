@@ -79,10 +79,60 @@ html[data-view="signin"] body {
   to { transform: translateX(12px); }
 }
 
-/* the waveform on the phone in the hero: stepped, like the art */
-.px-wave {
+/* the animated laptop console in the hero: stepped, snapped to art pixels */
+.px-laptop-screen {
   position: absolute;
+  overflow: hidden;
   display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--px) * 1) calc(var(--px) * 2) calc(var(--px) * 2);
+}
+
+.px-scr-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 1.5);
+  height: calc(var(--px) * 2);
+}
+
+.px-led {
+  width: var(--px);
+  height: var(--px);
+  background: #86efac;
+  animation: px-blink 1.2s steps(2) infinite;
+}
+
+.px-scr-title {
+  width: calc(var(--px) * 8);
+  height: var(--px);
+  background: #80b9f0;
+}
+
+.px-cursor {
+  margin-left: auto;
+  width: var(--px);
+  height: var(--px);
+  background: #ffffff;
+  animation: px-blink 0.9s steps(2) infinite;
+}
+
+.px-scr-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--px) * 2);
+  padding-top: var(--px);
+}
+
+.px-wave {
+  display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: var(--px);
@@ -91,16 +141,152 @@ html[data-view="signin"] body {
 .px-wave i {
   display: block;
   width: var(--px);
-  height: calc(var(--px) * 7);
+  height: calc(var(--px) * 6);
   background: #cfe0f5;
-  transform: scaleY(0.3);
-  animation: px-wave 1.1s steps(4) infinite;
-  animation-delay: calc(var(--i) * -0.22s);
+  transform: scaleY(0.32);
+  animation: px-wave 1.05s steps(4) infinite;
+  animation-delay: calc(var(--i) * -0.21s);
+}
+
+.px-audit-rows {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 1.5);
+  flex: 1;
+  min-width: 0;
+}
+
+.px-audit-row {
+  display: flex;
+  align-items: center;
+  gap: var(--px);
+  animation: px-row-step 2.4s steps(3) infinite;
+  animation-delay: calc(var(--r) * -0.8s);
+}
+
+.px-r-dot {
+  width: var(--px);
+  height: var(--px);
+  flex: none;
+  background: #86efac;
+}
+
+.px-audit-row:nth-child(2) .px-r-dot {
+  background: #fbb315;
+}
+
+.px-r-bar {
+  height: var(--px);
+  flex: 1;
+  min-width: calc(var(--px) * 3);
+  max-width: calc(var(--px) * 8);
+  background: #cfe0f5;
+  transform-origin: left;
+  animation: px-bar-pulse 1.8s steps(3) infinite;
+  animation-delay: calc(var(--r) * -0.6s);
+}
+
+.px-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--px);
+  background: rgba(255, 255, 255, 0.22);
+  z-index: 1;
+  animation: px-scan 2.2s steps(10) infinite;
+}
+
+.px-laptop-deck {
+  position: absolute;
+}
+
+.px-key {
+  position: absolute;
+  width: calc(var(--px) * 2);
+  height: var(--px);
+  background: #cfe0f5;
+  opacity: 0;
+  animation: px-key-tap 1.4s steps(2) infinite;
+}
+
+.px-key-a {
+  left: calc(var(--px) * 6);
+  top: 0;
+}
+
+.px-key-b {
+  left: calc(var(--px) * 18);
+  top: var(--px);
+  animation-delay: -0.7s;
+}
+
+.px-chassis-led {
+  position: absolute;
+  right: calc(var(--px) * 3);
+  bottom: var(--px);
+  width: var(--px);
+  height: var(--px);
+  background: #86efac;
+  animation: px-blink 1.6s steps(2) infinite;
+}
+
+.px-signals {
+  position: absolute;
+  width: calc(var(--px) * 8);
+  height: calc(var(--px) * 6);
+}
+
+.px-sig {
+  position: absolute;
+  width: calc(var(--px) * 2);
+  height: var(--px);
+  background: #ffffff;
+  left: calc(var(--s) * var(--px) * 2);
+  bottom: 0;
+  animation: px-rise 1.8s steps(4) infinite;
+  animation-delay: calc(var(--s) * -0.6s);
+}
+
+.px-sig:nth-child(2) {
+  width: var(--px);
+  background: #cfe0f5;
 }
 
 @keyframes px-wave {
-  0%, 100% { transform: scaleY(0.3); }
+  0%, 100% { transform: scaleY(0.32); }
   50% { transform: scaleY(1); }
+}
+
+@keyframes px-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.28; }
+}
+
+@keyframes px-scan {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(calc(var(--px) * 10)); }
+}
+
+@keyframes px-row-step {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0.65; transform: translateY(var(--px)); }
+}
+
+@keyframes px-bar-pulse {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.6); }
+}
+
+@keyframes px-key-tap {
+  0%, 70%, 100% { opacity: 0; }
+  35% { opacity: 0.75; }
+}
+
+@keyframes px-rise {
+  0% { transform: translateY(0); opacity: 0.95; }
+  75% { transform: translateY(calc(var(--px) * -3)); opacity: 0.45; }
+  100% { transform: translateY(calc(var(--px) * -4)); opacity: 0; }
 }
 
 /* ---- shared type and controls ------------------------------------------- */
@@ -1430,6 +1616,14 @@ html[data-view="signin"] body {
 }
 
 @media (max-width: 699px) {
+  .px-laptop-screen {
+    padding: var(--px);
+  }
+
+  .px-scr-body {
+    gap: var(--px);
+  }
+
   .l-hero {
     height: auto;
     min-height: max(100svh, 760px);
@@ -1517,6 +1711,14 @@ html[data-view="signin"] body {
 
   .px-clouds canvas,
   .px-wave i,
+  .px-led,
+  .px-cursor,
+  .px-audit-row,
+  .px-r-bar,
+  .px-scanline,
+  .px-key,
+  .px-chassis-led,
+  .px-sig,
   .orbit-wrap.is-live .orbit-ring.inner,
   .orbit-wrap.is-live .orbit-spoke.on,
   .l-tab.timing::after {

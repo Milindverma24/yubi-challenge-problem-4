@@ -1370,7 +1370,7 @@ Motion:
 Parallax     five layers move at 0.5 / 0.42 / 0.3 / 0.12 / 0 of the scroll,
              snapped to whole art pixels. The hero copy fades as it leaves.
 Reveal       each section fades up 28 px the first time it enters the viewport
-Ambient      clouds drift in 4 px steps; the phone's waveform steps; the active
+Ambient      clouds drift in 4 px steps; the laptop's waveform, scanline, audit feed, key sparks and signal pulses step; the active
              orbit spoke flows; the policy tab shows its auto-advance timer
 Live panels  load when first seen. Later updates tint the new row; they never
              re-run the entry cascade.
