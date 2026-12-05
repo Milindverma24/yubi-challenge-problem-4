@@ -39,5 +39,6 @@ USER auditor
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)" || exit 1
 ENTRYPOINT ["python", "-m", "src.main"]
-# Default: tests + sample-data audit + 100k-call benchmark + report.  Use `serve` for the API/dashboard.
+# Default: tests + sample-data audit + 100k-call benchmark + report.  Use `serve` for the API and
+# the React console (prebuilt into src/ui/; no Node in the image, frontend/ is dockerignored).
 CMD ["all"]

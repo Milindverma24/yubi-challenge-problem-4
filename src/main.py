@@ -1,7 +1,7 @@
-"""CLI entrypoint + FastAPI service + audit dashboard.
+"""CLI entrypoint + FastAPI service (JSON/SSE API + the prebuilt React console).
 
     python -m src.main all          # tests + 100k benchmark + report (the one-command path)
-    python -m src.main serve        # API + dashboard on :8000
+    python -m src.main serve        # API + React console on :8000
     python -m src.main audit FILE   # audit a JSONL file of transcripts -> verdicts JSONL
     python -m src.main benchmark    # benchmark only
     python -m src.main train        # (re)build the cached Tier-2 model
@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -86,8 +86,10 @@ class _BenchmarkRunReq(BaseModel):
     burst_calls: int = Field(default=1_000, ge=200, le=5_000)
 
 ROOT = Path(__file__).resolve().parents[1]
-# React console (frontend/), prebuilt into the package so runtime needs no Node:
-# dashboard.html is the Vite entry, assets/ holds the hashed JS/CSS/fonts.
+# The only UI is the React console in frontend/. Its production build is committed
+# into the package so runtime never needs Node: dashboard.html is the Vite entry,
+# assets/ holds the hashed JS/CSS/fonts. FastAPI serves these files as-is; no HTML
+# is rendered or templated in Python.
 UI_DIR = Path(__file__).resolve().parent / "ui"
 UI_PATH = UI_DIR / "dashboard.html"
 MAX_OPEN_SESSIONS = 10_000
@@ -221,9 +223,18 @@ def create_app(engine: Any | None = None) -> Any:
     app = FastAPI(title="Yubi P4 — Voice Agent Safety Auditor", version="1.0.0", lifespan=lifespan)
     app.mount("/assets", StaticFiles(directory=UI_DIR / "assets", check_dir=False), name="assets")
 
-    @app.get("/", response_class=HTMLResponse)
-    async def dashboard() -> str:
-        return UI_PATH.read_text(encoding="utf-8")
+    @app.get("/", include_in_schema=False)
+    async def console() -> FileResponse:
+        # Hashed assets are immutable; the shell must revalidate so a rebuild is picked up.
+        return FileResponse(UI_PATH, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/ui", include_in_schema=False)
+    @app.get("/ui/", include_in_schema=False)
+    @app.get("/dashboard", include_in_schema=False)
+    @app.get("/dashboard.html", include_in_schema=False)
+    async def legacy_ui_routes() -> RedirectResponse:
+        # Older links to the console land on the React shell instead of a 404.
+        return RedirectResponse("/", status_code=308)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, Any]:
