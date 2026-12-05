@@ -10,7 +10,7 @@ make run
 
 This builds the container and runs, in order:
 
-1. The full test suite: 142 tests covering units, property-based invariants, adversarial cases and concurrency.
+1. The full test suite: 144 tests covering units, property-based invariants, adversarial cases and concurrency.
 2. An audit of the shipped sample data in `data/sample_calls.jsonl`.
 3. A **100,000-call day replay** plus a held-out adversarial benchmark.
 
@@ -21,7 +21,7 @@ If the Docker daemon isn't running, `make run` falls back to a local virtualenv 
 | command | what it does |
 |---|---|
 | `make run` | everything above (Docker, or local venv as fallback) |
-| `make docker-serve` / `make serve` | API + live dashboard on <http://localhost:8000> |
+| `make docker-serve` / `make serve` | API + operator console on <http://localhost:8000> |
 | `make test` · `make benchmark` · `make typecheck` | suite only · benchmark only · `mypy --strict` |
 | `python -m src.main audit FILE.jsonl` | audit any JSONL file of transcripts → verdicts JSONL (stdout) |
 | `BENCH_CALLS=20000 make run` | smaller replay for slow machines |
@@ -100,7 +100,22 @@ The global Merkle root of the 100k replay is identical on macOS and in the Linux
 | `GET /v1/policy` · `POST /v1/policy/validate` · `POST /v1/policy/publish` · `POST /v1/policy/reload` | hot-reloadable policy (an invalid policy keeps the last good one) |
 | `GET /v1/breakers` · `POST /v1/simulate` · `POST /v1/benchmark/run` | breaker state, synthetic traffic, in-app benchmark |
 
-The dashboard at `/` shows live throughput and latency, tier attribution, a streaming-session console with FSM milestone lamps, a canonicaliser/checksum sandbox, the policy studio, the breaker drill, a ledger explorer with Merkle proofs and tamper detection, and the stress simulator.
+## Console (`make serve`, then open <http://localhost:8000>)
+
+The operator console is a React + TypeScript app in `frontend/`, built with Vite. The production build is committed to `src/ui/`: `dashboard.html` plus hashed files in `assets/`. FastAPI serves it directly, so neither `make run` nor the Docker image needs Node. It works offline because fonts are bundled and nothing loads from a CDN.
+
+| page | what it is for |
+|---|---|
+| Overview | Live verdicts per second, latency p50/p99, the violation mix, which layer caught what, and a synthetic traffic generator (stream or batch) |
+| Calls | Every audited call. Click one for its findings, FSM milestones and a redacted transcript, with per-turn detector detail and ground truth for simulated calls |
+| Agents | Breaker state per agent build, criticals in the window against k, and a drill that sends real calls to trip or heal a breaker |
+| Live call | Streams a scenario turn by turn through `/v1/sessions`. You can also type your own turns. A HALT refuses further turns (409) and commits the call to the ledger |
+| Inspector | Runs one utterance through every detector: the normalised views, checksum candidates, rate quotes, and classifier probabilities against their thresholds |
+| Ledger | Chain status, entries, a Merkle inclusion proof for any entry, a tamper drill on a copy of the chain, and HMAC checkpoints |
+| Policy | YAML editor that validates as you type, publish with hot reload, and the compiled view: rate bands, classifier labels, flow rules |
+| Benchmark | The last `make run` report: replay vs. held-out results, per-category P/R/F1, a calibration reliability diagram and the invariant checks. Smaller runs can be started in-app |
+
+The live updates use server-sent events (`/v1/stream/events`), with polling as a fallback. Number keys 1–8 switch pages. To change the UI, run `make ui-dev` (Vite on :5173, proxying the API on :8000), then `make ui` to rebuild into `src/ui/`. Both need Node 20.19+ or 22.12+.
 
 ## Policy
 
@@ -118,7 +133,8 @@ src/engine/tier2_semantic.py hashed-feature LR, calibration, auto-thresholds
 src/engine/pipeline.py       sessions, fusion, breaker, async bounded pipeline
 src/engine/audit_ledger.py   hash chain, Merkle proofs, HMAC checkpoints
 src/simulator/               phrase bank (train/held-out split), generator, benchmark
-src/ui/                      dashboard + UI service helpers
+src/ui/                      built console (dashboard.html + assets/) and UI service helpers
+frontend/                    React + TypeScript source for the console (Vite)
 tests/                       unit · invariants (Hypothesis) · adversarial · concurrency · API/UI
 ```
 

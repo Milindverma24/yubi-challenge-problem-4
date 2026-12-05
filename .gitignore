@@ -6,3 +6,5 @@ __pycache__/
 .hypothesis/
 artifacts/
 reports/*.jsonl
+frontend/node_modules/
+*.tsbuildinfo

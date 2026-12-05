@@ -5,6 +5,8 @@
 #   make test       test suite only            make benchmark   benchmark only
 #   make serve      API + dashboard on :8000   make typecheck   mypy --strict
 #   make docker-serve                          make clean
+#   make ui         rebuild the React console (frontend/ -> src/ui/; needs Node 20.19+ or 22.12+)
+#   make ui-dev     Vite dev server on :5173, proxying the API on :8000
 
 IMAGE   ?= yubi-p4-auditor:latest
 VENV    ?= .venv
@@ -12,10 +14,10 @@ PY      ?= $(shell command -v python3.12 2>/dev/null || command -v python3)
 VPY     := $(VENV)/bin/python
 RUNNAME := yubi-p4-run
 
-.PHONY: run docker-build docker-run docker-serve local-run venv test benchmark serve typecheck samples clean help
+.PHONY: run docker-build docker-run docker-serve local-run venv test benchmark serve typecheck samples clean help ui ui-dev
 
 help:
-	@sed -n '1,12p' Makefile
+	@sed -n '1,14p' Makefile
 
 run:
 	@if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then \
@@ -60,6 +62,13 @@ serve: $(VPY)
 
 typecheck: $(VPY)
 	$(VPY) -m mypy --strict src
+
+# The built console is committed under src/ui/, so `make run` and the Docker image never need Node.
+ui:
+	cd frontend && npm ci && npm run build
+
+ui-dev:
+	cd frontend && npm ci && npm run dev
 
 samples: $(VPY)
 	$(VPY) -m src.main gen-samples

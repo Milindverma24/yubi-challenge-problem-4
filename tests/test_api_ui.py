@@ -44,7 +44,15 @@ def test_dashboard_html_and_overview(ui_client: TestClient) -> None:
     page = ui_client.get("/")
     assert page.status_code == 200
     assert "Yubi Voice Guard" in page.text
-    assert "/v1/overview" in page.text
+    # The console is a prebuilt React bundle: every asset the page references must be served.
+    import re
+
+    assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', page.text)
+    assert any(a.endswith(".js") for a in assets) and any(a.endswith(".css") for a in assets)
+    for a in assets:
+        assert ui_client.get(a).status_code == 200, a
+    js = next(a for a in assets if a.endswith(".js"))
+    assert "/v1/overview" in ui_client.get(js).text
 
     ov = ui_client.get("/v1/overview").json()
     assert ov["metrics"]["calls"] == 0

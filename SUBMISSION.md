@@ -20,7 +20,7 @@ Voice agents handle 100k financial calls/day (1.16 cps average, 50+ cps peaks). 
 **Trade-off:** deterministic first (auditable, fast); ML adds paraphrase recall. ML-only criticals *escalate* rather than hang up: a false halt costs a customer call.
 
 ## 3. User Interface
-An offline console: live telemetry, streaming sessions with FSM lamps, a redacted turn-by-turn audit waterfall, a policy hot-reload studio, a breaker drill, a ledger explorer with Merkle proofs, and the 100k simulator.
+A prebuilt React console (offline, no Node needed): live SSE telemetry, turn-by-turn call streaming, redacted call traces, an utterance inspector, breaker drills, Merkle-proof ledger explorer, policy hot reload, benchmark results.
 
 ## 4. System Architecture & Technical Approach
 - **Normaliser:** NFKC, homoglyphs, zero-width, leetspeak, letter-spacing, ASR fillers, spoken numbers ("twenty nine point five per cent" → 29.5).

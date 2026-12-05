@@ -26,6 +26,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # Imported at module level on purpose: with `from __future__ import annotations`
@@ -85,7 +86,10 @@ class _BenchmarkRunReq(BaseModel):
     burst_calls: int = Field(default=1_000, ge=200, le=5_000)
 
 ROOT = Path(__file__).resolve().parents[1]
-UI_PATH = Path(__file__).resolve().parent / "ui" / "dashboard.html"
+# React console (frontend/), prebuilt into the package so runtime needs no Node:
+# dashboard.html is the Vite entry, assets/ holds the hashed JS/CSS/fonts.
+UI_DIR = Path(__file__).resolve().parent / "ui"
+UI_PATH = UI_DIR / "dashboard.html"
 MAX_OPEN_SESSIONS = 10_000
 MAX_STORED_VERDICTS = 2_000
 
@@ -215,6 +219,7 @@ def create_app(engine: Any | None = None) -> Any:
         await pipe.stop()
 
     app = FastAPI(title="Yubi P4 — Voice Agent Safety Auditor", version="1.0.0", lifespan=lifespan)
+    app.mount("/assets", StaticFiles(directory=UI_DIR / "assets", check_dir=False), name="assets")
 
     @app.get("/", response_class=HTMLResponse)
     async def dashboard() -> str:
