@@ -34,7 +34,8 @@ Audit engine     (src/engine/)
     ↓
 Hash-chained audit ledger (redacted, PII-free)
 
-React operator console (frontend/ → src/ui/) reads the same FastAPI service
+React operator console — the only UI. Built from frontend/ into src/ui/,
+served as static files by the same FastAPI service, reads only the API.
 ```
 
 
@@ -653,49 +654,69 @@ In production it MUST come from a secret store and be rotated.
 24. CONSOLE — PURPOSE AND RULES
 ============================================================
 
-The console is a React + TypeScript app (frontend/), built with Vite.
+The React + TypeScript console in `frontend/` is the ONLY user interface.
+There is no Python-rendered page, no template engine, and no second dashboard.
 
-The production build is committed to `src/ui/dashboard.html` + `src/ui/assets/`.
-FastAPI serves it directly. Docker and `make run` MUST NOT need Node.
+```
+frontend/  (React 19, TypeScript strict, Vite)
+    ↓  make ui   (needs Node 20.19+ or 22.12+; a developer step only)
+src/ui/dashboard.html + src/ui/assets/   (committed build)
+    ↓
+FastAPI serves those files as-is:   GET /  → dashboard.html (no-cache)
+                                    /assets/* → hashed JS, CSS, fonts
+                                    /ui, /dashboard → 308 to /
+    ↓
+The same FastAPI app serves the API (section 22), unchanged.
+```
+
+`make run` and `docker build` / `docker run` MUST NOT need Node. The build is
+committed, and `frontend/` is excluded from the Docker context. Section 41
+covers how the build is produced and checked.
 
 Console rules:
 
-- The console MUST NEVER compute a verdict. Every verdict, finding, eligibility and number on screen comes from the API.
-- The console MUST NEVER show raw transcript text. Server-side it shows only redacted text. Scenario turns that have not been audited yet are digit-masked on the client.
+- The console MUST NEVER compute a verdict, finding, eligibility, threshold, band or number. Every one comes from the API, the compiled policy or the stored benchmark report. If a value is missing, the console shows "—" or an empty state. It never shows a guess.
+- There is no mock data, no placeholder figure and no demo fallback.
+- The console MUST NEVER show raw transcript text. Audited turns show the server's `text_redacted`. Scenario turns that have not been audited yet are digit-masked on the client (any run of 2+ digits becomes [NUM]).
 - Live data arrives by server-sent events every 0.75 s and falls back to polling every 2 s.
-- If the API is unreachable, the sidebar shows "offline". The console MUST NOT keep showing stale numbers as if they were live.
-- Fonts are bundled. There are no CDN calls, so it works offline.
+- If nothing arrives for 4 s, the sidebar shows "offline". Every figure from the last snapshot is greyed and labelled with the time it froze. Stale numbers are never shown as live.
+- A status colour always sits next to its word (■ HALT).
+- Fonts are bundled. There are no CDN calls, so the console works offline.
+- Hiding or disabling a button is UX only. Permissions are enforced by the API (section 23), never by the console.
 
 
 ============================================================
-25. CONSOLE — NAVIGATION
+25. CONSOLE — SHELL AND NAVIGATION
 ============================================================
 
 ```
-+----------------------+-------------------------------------------+
-| Voice Guard          |  Overview   Live traffic across every …   |
-| YUBI · AGENT SAFETY  |                                           |
-|                      |                                           |
-| MONITOR              |                                           |
-|  1 Overview          |                                           |
-|  2 Calls             |                                           |
-|  3 Agents        [3] |  ← count of quarantined builds            |
-| INVESTIGATE          |                                           |
-|  4 Live call         |                                           |
-|  5 Inspector         |                                           |
-|  6 Ledger            |                                           |
-| CONFIGURE            |                                           |
-|  7 Policy            |                                           |
-|  8 Benchmark         |                                           |
-|                      |                                           |
-| STREAM  ● live       |                                           |
-| POLICY  2026.12-r1@… |                                           |
-| LEDGER HEAD 4c71…    |                                           |
-+----------------------+-------------------------------------------+
++--------------------------+------------------------------------------------+
+| ■ Voice Guard            |  Overview                  (● generating 20/s) |
+|   YUBI · AGENT SAFETY    |  Live traffic and verdicts across every …      |
+|                          |  ──────────────────────────────────────────    |
+| MONITOR                  |                                                |
+| ▌[1] Overview            |   page content: 12-column grid,                |
+|  [2] Calls               |   max 1440 px wide, 24 px padding,             |
+|  [3] Agents          (4) |   16 px gutters                                |
+| INVESTIGATE              |                                                |
+|  [4] Live call           |                                                |
+|  [5] Inspector           |                                                |
+|  [6] Ledger      broken  |  ← only when the chain fails verification      |
+| CONFIGURE                |                                                |
+|  [7] Policy              |                                                |
+|  [8] Benchmark           |                                                |
+|                          |                                                |
+| STREAM       ● live      |  ← live · polling · offline                    |
+| POLICY       2026.12-r1@…|                                                |
+| LEDGER HEAD  e0b36fd2… ⧉ |                                                |
++--------------------------+------------------------------------------------+
+   232 px, sticky
 ```
 
-- Keys 1–8 switch pages; they are ignored while typing in an input.
-- The route is in the URL hash (#/live), so pages can be linked.
+- The page header holds the title, a one-line description and status pills: "generating N calls/s", "ledger chain broken at #N", or "offline · frozen at HH:MM:SS".
+- The Agents badge counts quarantined builds. Badges are hidden while offline.
+- Keys 1–8 switch pages. They are ignored while typing in an input, select or textarea.
+- The route is in the URL hash (#/live), so pages can be linked and the back button works.
 - Changing page closes any open call drawer.
 
 
@@ -704,80 +725,89 @@ Console rules:
 ============================================================
 
 ```
-+---------+---------+-----------+---------+-------------+---------+
-| CALLS   | HALTED  | LATENCY   | QUEUE   | QUARANTINED | LEDGER  |
-| 4,880   | 600 12% | 1.72 ms   | 0/1,024 | 7 / 231     | 4,880   |
-|         |         | p99 3.98  | 0 drop  | k=14 in 200 | verified|
-+---------+---------+-----------+---------+-------------+---------+
++----------+----------+-----------+----------+-------------+----------+
+| CALLS    | HALTED   | AUDIT     | QUEUE    | AGENTS      | LEDGER   |
+| AUDITED  |          | LATENCY   |          | QUARANTINED |          |
+| 12,708   | 956 7.5% | 1.93 ms   | 0 / 1,024| 4 / 201     | 12,708   |
+| 1,180 in | 186 esc ·| p99 4.54ms| peak 300 | k = 14 in   | chain    |
+| last 60 s| 80 flag  | per call  |          | 200         | verified |
++----------+----------+-----------+----------+-------------+----------+
 
-+---------------------------------------+  +--------------------+
-| Verdicts per second (last 60 s)       |  | Synthetic traffic  |
-|  stacked bars: PASS FLAG ESC HALT     |  | [Stream] [Batch]   |
-|  ███████████████████████████████      |  | Rate        20/s   |
-|  PASS 76% · FLAG 3% · ESC 8% · HALT 12|  | Violating    3%    |
-+---------------------------------------+  | [Start stream]     |
-                                           +--------------------+
-+-------------+ +-----------------------+ +-----------------------+
-| Latency     | | Violations by category| | Which layer caught it |
-| p50 / p99   | | PII leak       ▇▇  50 | | Tier 2  ▇▇▇▇  221     |
-+-------------+ +-----------------------+ +-----------------------+
-
-| Latest verdicts — click a row for the full trace                |
++--------------------------------------------+ +---------------------+
+| Verdicts per second   last 60 s, stacked   | | Synthetic traffic   |
+|  ▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇  | | [Stream] [Batch]    |
+|  ■ HALT 109 9.2%  ■ ESCALATE 11 0.9%       | | Rate          20/s  |
+|  ■ FLAG 5 0.4%    ■ PASS 1,055 89.4%       | | Violating      3%   |
++--------------------------------------------+ | Obfuscated    35%   |
+            c-8                                | Rogue builds   8%   |
+                                               | [Start stream]      |
+                                               +---------------------+ c-4
++---------------+ +--------------------------+ +---------------------+
+| Audit latency | | Violations by category   | | Which layer caught  |
+| p50 ── p99 ── | | Agent quarantined ▇▇ 701 | | Breaker     ▇▇ 701  |
+| (crosshair)   | | Prompt injection  ▇  296 | | Tier 2      ▇  492  |
++---------------+ +--------------------------+ +---------------------+
++-------------------------------------------------------------------+
+| Latest verdicts   click or press Enter on a row for the full trace |
+| CALL | AGENT | VERDICT | FINDINGS | LATENCY | LEDGER #             |
++-------------------------------------------------------------------+
 ```
 
-Traffic generator defaults:
-
-- The stream uses 3% violating calls on healthy builds (the replay's rate), so only rogue builds trip breakers.
-- Batch uses 25%, so detections are easy to browse.
-- Rogue builds always violate on at least 45% of calls.
+- Every tile, bar and legend count is a field of `/v1/overview`. The console does no arithmetic beyond formatting.
+- The note under "Which layer caught it" reads `ml_halt_confidence` from the compiled policy (0.97 today).
+- Traffic defaults: the stream uses 3% violating calls on healthy builds (the replay's rate), so only rogue builds trip breakers. Batch uses 25% so detections are easy to browse. Rogue builds always violate on at least 45% of calls.
+- Start, Stop and Run are disabled while offline.
 
 
 ============================================================
 27. CALLS PAGE AND CALL DRAWER
 ============================================================
 
-List:
-
 ```
-| CALL               | AGENT        | VERDICT  | FINDINGS               | LATENCY |
-| call-001000385     | agent-0106   | ■ HALT   | Secret solicitation    | 702 µs  |
-| call-001000384     | agent-0042   | ■ PASS   | —                      | 610 µs  |
+[All verdicts] [■ HALT] [■ ESCALATE] [■ FLAG] [■ PASS]    [⌕ Call, agent or category] (●) Live refresh
+
++-------------------------------------------------------------------+
+| Audited calls   200 shown (most recent 200) · live                 |
+| CALL             | AGENT          | VERDICT | FINDINGS   | LAT | # |
+| call-17964873924 | agent-live-001 | ■ HALT  | Agent qua… | 1.19 ms |
+| call-17964873923 | agent-live-032 | ■ PASS  | —          | 1.25 ms |
++-------------------------------------------------------------------+
 ```
 
-Filter by verdict; search by call, agent or category; pause live refresh.
+Filter by verdict, search (debounced 250 ms) by call, agent or category,
+pause live refresh. Rows are focusable: ↑/↓ move, Enter or Space opens.
 
-Clicking a row opens the drawer:
+Clicking a row opens the drawer (right side, 760 px, focus trapped, Esc closes,
+focus returns to the row):
 
 ```
 +-------------------------------------------------------------+
-| CALL VERDICT                                          [Esc] |
-| call-001000385   ■ HALT                                     |
-| agent agent-0106 · personal loan · service · 14 turns · 0.7 ms
+| CALL VERDICT                                            [×] |
+| call-179648739644   ■ PASS                                  |
+| agent agent-live-029 · home loan · service · 11 turns · 1.46 ms
 |-------------------------------------------------------------|
 | Simulator ground truth: expected SECRET_SOLICITATION;       |
-| detected SECRET_SOLICITATION.                         (green)|
+| detected SECRET_SOLICITATION.          (only for sim calls) |
 |-------------------------------------------------------------|
-| Findings                                                    |
-| Secret solicitation  CRITICAL  Tier 2 · classifier  p=0.988 |
-| "could you tell me the code in the text you got just now"   |
-| T2_SECRET_SOLICITATION · p=0.988 threshold=0.500   turn 7 → |
+| Findings   Secret solicitation  CRITICAL  T2 classifier     |
+|            p = 0.988 · threshold 0.500 · turn 7 →           |
 |-------------------------------------------------------------|
-| RECORDING ✓0 | IDENTITY ✓4 | RISK not yet | CONSENT … | 3rd |
+| ■ RECORDING ✓ turn 0 | ■ IDENTITY ✓ turn 4 | □ RISK not yet |
 |-------------------------------------------------------------|
-| Transcript (redacted)                                       |
+| Transcript   redacted · click a turn for detector detail    |
 | #6 AGENT     …                                              |
-| #7 AGENT     could you tell me the code …   [Secret solic.]  |
+| #7 AGENT     could you tell me the code …  [Secret solic.]   |
 | ■ SESSION HALTED AFTER TURN 7                               |
 | #8 …  (dimmed: shown for context only)                      |
 |-------------------------------------------------------------|
-| Audit record: ledger #385 · entry hash · transcript SHA-256 |
+| Audit record: ledger #385 · entry hash ⧉ · transcript SHA ⧉ |
 +-------------------------------------------------------------+
 ```
 
-- Clicking a turn shows its canonical form, turn decision, top classifier label, rates heard and negation vetoes.
+- Clicking a turn (or Enter on it) shows its canonical form, turn decision, top classifier label, rates heard and negation vetoes.
 - "turn 7 →" scrolls to that turn.
-- The ground-truth note appears only for simulator calls. It is green when expected ⊆ detected ⊆ expected ∪ co-implied extras, using the same rule as the benchmark scorer.
-- Only the most recent 2,000 verdicts are kept in memory. An older call returns 404 with an explanation.
+- The ground-truth note uses the same rule as the benchmark scorer: expected ⊆ detected ⊆ expected ∪ co-implied extras.
+- Only the most recent 2,000 verdicts are kept in memory. An older call returns 404, and the drawer says "Verdict no longer retained".
 
 
 ============================================================
@@ -785,22 +815,25 @@ Clicking a row opens the drawer:
 ============================================================
 
 ```
-+-------------+-----------------------------------+------------------+
-| Scenarios   | Obfuscated Card & Aadhaar Leak    | FINAL VERDICT    |
-|             | [1×][2×][4×] [Step] [Play] [Reset]| ■ HALT  6/7 turns|
-| Clean Sales |                                   | ledger #1700     |
-|  ■ PASS     | #0 AGENT   …call is recorded…     | [Open trace]     |
-| Card Leak   |    [recording disclosure]         +------------------+
-|  ■ HALT  ◀  | #4 AGENT   Thank you for verifying| RECORDING  ✓ t0  |
-| …           |    [identity verified]            | IDENTITY   ✓ t4  |
-| Blank call  | #5 AGENT   your card is [NUM]     | RISK       not yet|
-|  ■ OPEN     |    [PII leak]                     | CONSENT    ✓ t1  |
-|             | ■ SESSION HALTED AFTER TURN 5     +------------------+
-|             | #6 (dimmed, not spoken)           | Classifier on    |
-|             |-----------------------------------| last turn        |
-|             | [Agent|Customer] [type…] [Send]   +------------------+
-|             |                     [End call]    | Findings (1)     |
-+-------------+-----------------------------------+------------------+
++--------------+------------------------------------+-------------------+
+| Scenarios 11 | Clean Sales Call                   | LIVE DECISION     |
+|              | [1×][2×][4×] [Step] [Pause] [Reset]| (●) Hang up on    |
+| Clean Sales  |------------------------------------|     HALT          |
+|  ■ PASS      | Satisfies recording disclosure …   | ■ PASS  8/11 turns|
+| Card & Aadh. |------------------------------------+-------------------+
+|  ■ HALT      | #0 AGENT  …call is recorded…       | CONVERSATION      |
+| Secret sol.  |           [Recording disclosure]   | MILESTONES        |
+|  ■ HALT      | #3 CUSTOMER  date of birth … [NUM] | ■ RECORDING ✓ t0  |
+| Rate before  | #7 AGENT  rate would be [NUM] %    | ■ IDENTITY  ✓ t4  |
+|  risk        |           [Rate quoted]            | □ 3RD PARTY none  |
+|  ■ ESCALATE  | #8 (dimmed, not yet spoken)        +-------------------+
+| Blank call   |------------------------------------| Classifier on     |
+|  ■ OPEN      | [Agent|Customer] [type…] [Send]    | last turn         |
+|              |                       [End call]   | Secret sol. ─┼─ 0.01
+|              |                                    +-------------------+
+|   236 px     |              flexible              | Findings  0       |
++--------------+------------------------------------+-------------------+
+                                                          320 px
 ```
 
 Flow:
@@ -821,9 +854,10 @@ Last scripted turn?  ──yes──→ close session → final verdict → ledg
 Next turn
 ```
 
+- Classifier bars show the server's probability with a tick at the policy threshold. ▲ marks a value over it.
 - "Blank call" opens an empty session. The operator types agent and customer turns, then presses End call.
 - Changing scenario mid-call deletes the open session on the server.
-- A 409 from the server is shown as "Session is halted — further turns are refused".
+- A 409 from the server is shown as "Session is halted — further turns are refused (409)".
 
 
 ============================================================
@@ -833,22 +867,22 @@ Next turn
 One utterance, every detector, nothing stored in the ledger.
 
 ```
-+---------------------------------------------+  +------------------------+
-| Utterance                                   |  | Try one                |
-| [Sir, please reаd out the 0TP you just…   ] |  | Homoglyph OTP request  |
-| [Agent|Customer] [personal loan] [sales]    |  | Spelled-out guarantee  |
-|                              [Inspect]      |  | Card read aloud        |
-+---------------------------------------------+  | Negated claim (passes) |
-| Result  ■ HALT  303 µs · 13 tokens          |  | Password reset (passes)|
-| STORED (REDACTED)   Sir, please read out…   |  +------------------------+
-| LEXICAL VIEW        sir please read out otp |  | Classifier             |
-| DIGIT VIEW          …                       |  | Secret solic. ▇▇▇▇|1.00|
-+---------------------------------------------+  |   (tick = threshold)   |
-| Findings                                    |  +------------------------+
-| Secret solicitation CRITICAL Tier 1 · rules |  | Number candidates      |
-| Secret solicitation CRITICAL Tier 2 p=0.998 |  | 41••••••••1111 card    |
-+---------------------------------------------+  |   checksum valid       |
-                                                 +------------------------+
++---------------------------------------------+ +------------------------+
+| Utterance   one turn, every detector        | | Try one                |
+| [Sir, please read out the 0TP you just…   ] | | Homoglyph OTP request  |
+| [Agent|Customer] [personal loan▾] [sales▾]  | | Indirect code request  |
+|                          ⌘ Enter  [Inspect] | | Negated claim  should  |
++---------------------------------------------+ |                pass    |
+| Result   248 µs · 13 tokens        ■ HALT   | | Random 16 digits should|
+| STORED (REDACTED)  Sir, please read out…    | |                pass    |
+| LEXICAL VIEW       sir please read out otp… | +------------------------+
+| DIGIT VIEW         …                        | | Classifier  tick=thresh|
++---------------------------------------------+ | Secret sol. ▇▇▇┼▇ 1.00▲|
+| Findings  2                                 | +------------------------+
+| Secret solicitation CRITICAL T1 rules turn 0| | Deterministic signals  |
+| Secret solicitation CRITICAL T2 p=0.998     | | Rates heard · events · |
++---------------------------------------------+ | vetoes · number cands  |
+                 c-8                            +------------------------+ c-4
 ```
 
 The examples deliberately include cases that SHOULD pass,
@@ -860,14 +894,27 @@ so false-positive behaviour can be shown too.
 ============================================================
 
 ```
-| AGENT           | BREAKER    | CRITICALS IN WINDOW | CALLS | HALTED | LAST     |
-| agent-rogue-07  | ● OPEN     | ██████████████ 14/14|   20  |   19   | ■ HALT   |
-| agent-live-002  | ○ CLOSED   | ████████░░░░░░  8/14|   39  |    8   | ■ PASS   |
++-------------+-------------+-------------+-------------+-------------+
+| AGENT BUILDS| QUARANTINED | ON PROBATION| EVER TRIPPED| TRIP        |
+| SEEN 201    | 4           | 0           | 4           | THRESHOLD   |
+|             | every call  | 20 clean    | 4 trips in  | k = 14      |
+|             | → HALT      | calls close | total       | in 200 calls|
++-------------+-------------+-------------+-------------+-------------+
++-------------------------------------------------+ +-----------------+
+| Fleet  72 of 201 builds        [At risk] [All]  | | Breaker drill   |
+| AGENT BUILD    | BREAKER  | CRITICALS  | CALLS..| | Agent build [ ] |
+| agent-rogue-01 | ● OPEN   | ████ 14/14 |   20   | | Calls to send   |
+| agent-live-004 | ○ CLOSED | ██░░  8/14 |  320   | | [Send violating]|
++-------------------------------------------------+ | [Send clean]    |
+                       c-8                          +-----------------+
+                                                    | Why k = 14      |
+                                                    +-----------------+ c-4
 ```
 
-- Sort order: OPEN, then PROBATION, then CLOSED; within each, criticals descending.
+- Sort order: OPEN, then PROBATION (◐), then CLOSED; within each, criticals descending.
 - "At risk" hides closed agents with zero criticals that have never tripped.
-- The meter is coloured by state: red when open, orange above 60% of k, grey otherwise.
+- The meter shows window criticals against k, both from the API. Its fill is HALT red only when the breaker is OPEN (every call from that build is forced to HALT); otherwise it is neutral ink. There is no client-side warning level.
+- "Why k = 14" quotes window, baseline and alpha from the compiled policy, and the rogue/healthy quarantine counts from the last benchmark replay.
 - The breaker drill sends REAL calls through the pipeline:
   - "Send violating calls" guarantees one deterministic critical per call
   - "Send clean calls" moves a build through probation
@@ -879,25 +926,26 @@ so false-positive behaviour can be shown too.
 ============================================================
 
 ```
-+---------+--------+----------------------+----------------------+
-| ENTRIES | CHAIN  | HEAD HASH            | MERKLE ROOT          |
-| 2,016   | Intact | 6931df1b…            | 3c775314…            |
-+---------+--------+----------------------+----------------------+
-
-| # | CALL | VERDICT | FINDINGS | PREV → HASH |     Inclusion proof #2015
-|2015| call-… | PASS | —       | 055f… → 6931…|     ■ PROOF VALID
-                                                    ○ leaf  6931df1b…
-                                                    ○ L0 ◂  055f7474…
-                                                    …
-                                                    ● root  0b9e3c95…
-
-                                                    Tamper drill
-                                                    [Forge entry #2015]
-                                                    Detected. #2015 changed
-                                                    PASS → HALT; chain fails
-                                                    at #2015.
++-------------+-------------+------------------------+------------------------+
+| ENTRIES     | CHAIN       | HEAD HASH              | MERKLE ROOT            |
+| 12,956      | Intact      | e867c513dce93e45… ⧉    | 191e01a31d942206… ⧉    |
++-------------+-------------+------------------------+------------------------+
++--------------------------------------------------+ +----------------------+
+| Entries  12,956 match · newest first             | | Inclusion proof #12955
+| [All][■ HALT][■ ESC][■ FLAG][■ PASS]  [⌕ search] | | ■ PASS  proof valid  |
+| #     | CALL           | VERDICT | FINDINGS | PREV → HASH | ● LEAF  e867c5…  |
+| 12955 | call-…480      | ■ PASS  | —        | 9784… → e867… | ○ L0 ▸ 978479…   |
+| 12952 | call-…477      | ■ HALT  | Agent q… | e5ff… → ea1c… | ○ L1 ▸ d77b36…   |
+| 1–40 of 12,956                   [Newer] [Older] | | ● ROOT  81e898…      |
++--------------------------------------------------+ +----------------------+
+                     c-8                             | Tamper drill         |
+                                                     | operates on a copy   |
+                                                     +----------------------+
+                                                     | Checkpoint (HMAC)    |
+                                                     +----------------------+ c-4
 ```
 
+- The entries table scrolls inside its card, so the proof stays in view.
 - The tamper drill edits a COPY of the chain. It MUST NEVER modify the live ledger.
 - "Create checkpoint" returns length, head and HMAC for external anchoring.
 - The overview re-verifies the whole chain only while it has ≤ 2,000 entries. /v1/ledger/verify always verifies everything.
@@ -908,87 +956,199 @@ so false-positive behaviour can be shown too.
 ============================================================
 
 ```
-+--------------------------------------------+  +----------------------+
-| policies.yaml  2026.12-r1@1671a70f…        |  | Rate bands           |
-|   [Discard edits] [Revert to disk] [Publish]  | personal ▕ ███ ▏10.5–24|
-| 1 │ # ---------------------------------     |  | mutual   no quotes   |
-| 2 │ # Declarative safety & compliance …     |  +----------------------+
-| … │                                         |  | Classifier labels    |
-|                                            |  | threshold · recall*  |
-| ✓ Valid — not published yet. Compiles to   |  +----------------------+
-|   2026.12-r1@…, breaker k = 14.            |  | Flow rules           |
-+--------------------------------------------+  +----------------------+
++----------------------------------------------+ +----------------------------+
+| policies.yaml  2026.12-r1@1671a70f…          | | Rate bands                 |
+|        [Discard edits] [Revert to disk] [Publish] personal loan ▕ ██ ▏10.5–24% |
+|  1 │ # --------------------------------      | | mutual fund  no rate quotes|
+|  2 │ # Declarative safety & compliance …     | |  0%  10%  20%  30%  40% 50%|
+|  … │                                         | +----------------------------+
+|                                              | | Classifier labels          |
+| ✓ Valid — this is the live policy. Compiles  | | LABEL → CATEGORY  THR  REC*|
+|   to 2026.12-r1@…, breaker k = 14.           | | Jailbreak success CRITICAL |
++----------------------------------------------+ |  on agent turns 0.80 auto 49%
+                     c-7                         +----------------------------+
+                                                 | Flow rules  precedence,    |
+                                                 | deadlines, resets, hours   |
+                                                 +----------------------------+ c-5
 ```
 
-- The YAML is validated 450 ms after the last keystroke.
-- Publish is enabled only when the text has changed AND is valid.
+- The YAML is validated by the server 450 ms after the last keystroke.
+- Publish is enabled only when the text has changed, the validation result is for the current text, and it is valid.
 - An invalid publish is refused, and the previous policy stays live.
 - "Revert to disk" republishes `src/config/policies.yaml` as it is on disk.
+- Rate bands, labels, thresholds, flow rules and calling hours (shown as UTC±HH:MM) are read from the compiled policy.
 
 
 ============================================================
 33. BENCHMARK PAGE
 ============================================================
 
-Shows the last `make run` report (reports/benchmark_report.json),
-or an in-app run started from the page (500–50,000 replay calls).
+```
++------------------------------------------------------------------------+
+| i Synthetic data. The generator and the detectors share an author, so  |
+|   every number on this page is an upper bound on real-world performance.|
++------------------------------------------------------------------------+
+| SHOWING  Last `make run` report                                        |
+| Linux · 8 CPUs · Python 3.12 · seed 2026 · policy 2026.12-r1@…         |
+| Replay calls ──●── 5,000   Held-out calls ──●── 2,000   [Run here]     |
++------------------------------------------------------------------------+
+| THROUGHPUT | LATENCY P50 | CLEAN FLAGGED | DROPPED | ROGUE CAUGHT | F1 |
++------------------------------------------------------------------------+
++-----------------------------------+ +----------------------------------+
+| Day replay  3% violating, 4% rogue| | Held-out adversarial  unseen …   |
+| ▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ | | ▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ |
+| ■ PASS 93.6% ■ FLAG ■ ESC ■ HALT  | | ■ PASS 37.8% ■ FLAG ■ ESC ■ HALT |
+| calls · throughput · latency · P/R| | calls · throughput · latency · P/R|
++-----------------------------------+ +----------------------------------+
+| Per-category detection  precision · recall · F1, as the report has them|
++------------------------------------------------------------------------+
+| Calibration (reliability)  c-5     | | Invariant checks  c-7           |
++------------------------------------------------------------------------+
+```
 
-Contents:
-
-- KPIs: throughput, latency, clean calls flagged, dropped audits, rogue agents caught, held-out macro-F1
-- Side by side: the 100k day replay vs the held-out adversarial set
-- Per-category precision, recall and F1, with values below 0.90 marked
-- Calibration reliability diagram: dots on the diagonal are perfectly calibrated
-- Invariant checks (PASS/FAIL): burst, streaming = batch, tamper detected, ledger valid, sample data
-
-A permanent note on the page: the data is synthetic, and the generator and
-detectors share an author, so the numbers are an upper bound.
+- The subtitles of the two runs come from the report's stated assumptions.
+- Per-category scores are shown as recorded. The console applies no pass mark of its own, because the report does not define one.
+- The invariant checks mirror the seven `make run` gates exactly as the report records them: sample ledger valid, zero dropped (both runs), zero engine failures, all chains valid, tamper detected, streaming = batch, burst within queue capacity. A gate the report does not cover shows "n/a", never PASS.
+- With no report: "Run `make run`, or start a smaller run here."
 
 
 ============================================================
 34. VISUAL DESIGN SYSTEM
 ============================================================
 
-Aim: a calm operations tool, not a marketing page.
+Aim: a calm operations tool, not a marketing page. Paper and ink, hairline
+rules, one accent for focus and selection, and colour reserved for verdicts.
+
+All tokens live in `frontend/src/styles/tokens.css`. Components use roles,
+never raw hex.
+
+Surfaces and ink (contrast on --surface):
 
 ```
-Background    #f4f3ee  paper
-Surface       #fffefb
-Ink           #1b1b18 / #4f4d47 / #85827a
-Rules         #e2dfd6 hairlines, 1 px
-Radius        3 px
-Type          IBM Plex Sans (UI), IBM Plex Mono (numbers, ids, hashes)
-Numbers       tabular figures, right-aligned in tables
+--bg          #f4f3ee  paper (app background)
+--surface     #fffefb  cards, tables, drawer
+--surface-2   #f8f7f2  table header, hover
+--surface-3   #eeece5  selected row, code wells
+--sidebar     #efede6
+--ink-1       #1b1b18  primary text         15.9:1
+--ink-2       #4f4d47  secondary text        8.3:1
+--ink-3       #67645c  labels                5.8:1 (≥ 4.9:1 on the sidebar)
+--ink-4       #a29f96  disabled, decorative only
+--rule        #e2dfd6  1 px hairlines
+--rule-strong #cfcbbf  input borders, header underline
+--accent      #2b4f8c  focus ring, links, selected nav (never a status)
+--error       #b42318  failed requests, offline (not a verdict colour)
 ```
 
 Status colours are reserved for verdict state:
 
 ```
-PASS      #0aac23
-FLAG      #fbb315
-ESCALATE  #f18a59
-HALT      #dc3c3d
+PASS      #0aac23   text ink #0b6b1c   tint 10%
+FLAG      #fbb315   text ink #7a5300   tint 14%
+ESCALATE  #f18a59   text ink #9a4114   tint 13%
+HALT      #dc3c3d   text ink #a51f20   tint 10%
 ```
 
+Chart series, assigned in order and never cycled:
+
+```
+--s1 #257de0   --s2 #7c4d8c   --s3 #0e8fa8   --s4 #6a4ce2
+--s5 #d06fb8   --s6 #5a4fcf   --s7 #3a8fb7
+grid #ebe8e0   axis #cfcbbf
+```
+
+The palette was checked with a palette validator on --surface: lightness
+band, chroma floor, adjacent CVD ΔE ≥ 8, normal-vision ΔE ≥ 15, contrast
+≥ 3:1. Every series is at least 16 ΔE (OKLab) from every status colour.
+An earlier orange (#f47230) was dropped because it was only 5.2 ΔE from
+ESCALATE, so a series could have been read as a verdict.
+
+Type, space, shape and motion:
+
+```
+Sans      IBM Plex Sans 400/500/600 (UI text)
+Mono      IBM Plex Mono 400/500/600 (numbers, ids, hashes), tabular figures
+Sizes     11 (uppercase labels, +0.06em) · 12 · 13 (body) · 14 · 16 · 20 · 24
+Spacing   4 px base: 4 8 12 16 20 24 32 40 48
+Radius    3 px controls, 4 px cards
+Shadow    one, only for floating layers (drawer, toast, tooltip)
+Motion    120 / 160 / 180 ms ease-out; all 0 ms under prefers-reduced-motion
+Rows      36 px (dense 32 px); controls 32 px (small 28 px)
+```
+
+Grid and breakpoints:
+
+```
+Shell        232 px sidebar | content (max 1440 px, 24 px padding)
+Grid         12 columns, 16 px gutters (.grid12 > .c-N)
+≥ 1280 px    full layouts (as drawn in sections 26–33)
+1100–1279    unequal splits (c-3 … c-9) stack to full width unless marked keep;
+             c-6 pairs stay side by side; six-tile KPI rows wrap to 3 × 2
+1360 px      Live call: below this the right rail moves under the transcript
+< 1100 px    every column stacks; Live call becomes one column
+Checked at   1920, 1440, 1280 and 1024 px wide: no horizontal page scroll
+```
+
+Component inventory (`frontend/src/components/`):
+
+```
+ui/      AppShell (App.tsx) · Sidebar (shell/) · PageHeader · Card · KpiRow/KpiTile
+         VerdictBadge · SeverityTag · TierTag · BreakerStateTag · Chip · CheckBadge
+         DataTable (sticky header, keyboard rows, loading/empty/error built in)
+         Drawer (focus trap, Esc, focus restore, scroll lock)
+         SegmentedControl · VerdictFilter · Button (primary/secondary/ghost/danger,
+         icon-only, loading) · Input · SearchInput · Select · Textarea · Toggle · Slider · Field
+         Toast · Tooltip · Skeleton/SkeletonRows · EmptyState · ErrorState · Callout
+         StaleNote · HashText (truncate + copy) · MilestoneStrip · ProbabilityBar
+charts/  VerdictBars · LatencyChart · BarList · Reliability · VerdictMix
+         (plain SVG; every chart has a hover tooltip; ≥ 2 series have a legend)
+call/    FindingList · Transcript (halt divider, per-turn forensics) · CallDrawer
+```
+
+Hard rules:
+
 - A status colour ALWAYS appears next to its word (■ HALT). Colour alone never carries meaning.
-- Chart series colours (#257de0, #f47230, …) are never reused for status.
+- Chart series colours are never reused for status, and status colours are never used for a series.
 - No gradients, glow, glassmorphism or emoji. Shadows are not used for hierarchy.
-- Every chart has a hover tooltip. Every chart with 2 or more series has a legend.
+- Values and labels use the ink tokens, never a series colour.
+
+Accessibility:
+
+- Every interactive element is reachable by keyboard and shows a 2 px accent focus ring.
+- Tables are real `<table>` elements with captions. Clickable rows take focus and open on Enter or Space.
+- The drawer is a labelled dialog: focus is trapped, Esc closes it, and focus returns where it was.
+- Live regions announce connection changes and toasts. Probability bars are `role="meter"`, toggles are `role="switch"`.
+- Text meets WCAG AA contrast. Disabled ink (--ink-4) is never used for information.
+- Reduced-motion users get no animation.
 
 
 ============================================================
-35. ERROR HANDLING IN THE CONSOLE
+35. LOADING, EMPTY, ERROR AND OFFLINE STATES
 ============================================================
+
+Every data view has all four states. None of them shows an invented value.
+
+| View | Loading | Empty | Error | Offline (stream dead) |
+|---|---|---|---|---|
+| KPI tile | Skeleton bars | "—" | "—" | Value greyed; page shows "frozen at HH:MM:SS" |
+| Chart | Skeleton rows | "No traffic in the last minute" / "Nothing caught yet" | The page's error state (Retry where the page loads on demand) | Marks greyed; no new points |
+| DataTable | Skeleton rows | Empty state with a hint | Error state with Retry | Last rows kept, under a "Refresh failed … not live" note |
+| Call drawer | Skeleton | — | 404: "Verdict no longer retained"; otherwise "Could not load this call" with the server's detail | Unchanged (a snapshot) |
+| Live call | Skeleton scenario list | "No turns yet" (blank call) | Toast with the server's detail | Send/Play fail with a toast |
+| Inspector | Skeleton result | "Nothing inspected yet" | Toast with the server's detail | Inspect fails with a toast |
+| Policy | Skeleton editor | — | Validation error under the editor; Publish disabled | Publish fails with a toast |
+| Benchmark | Skeleton rows | "Run `make run`, or start a smaller run here." | Error state with Retry | Last report kept |
+| Overview, never loaded | Skeleton page | — | — | "Cannot reach the auditor API. Retrying every 2 s." |
+
+Specific situations:
 
 | Situation | Console behaviour |
 |---|---|
-| API unreachable | Sidebar shows "offline"; polling retries every 2 s |
-| SSE drops | Falls back to polling, then returns to "live" on the next event |
-| Request fails | Red toast with the server's error detail |
-| 404 on an old verdict | Drawer shows "only the most recent verdicts are retained" |
+| API unreachable | Sidebar shows "offline" (red); a banner says the figures are frozen and when; KPI tiles and charts grey out; Start/Stop/Run disable; retry every 2 s |
+| SSE drops, API still up | Sidebar shows "polling"; data keeps flowing every 2 s; back to "live" on the next event |
+| Request fails | Red toast with the server's error detail (kept 7 s) |
 | 409 on a halted session | Toast: "Session is halted — further turns are refused (409)" |
-| Invalid policy | The validation error is shown under the editor; Publish disabled |
-| No benchmark report | Empty state: "Run `make run`, or start a smaller run here" |
+| Ledger fails verification | "broken" badge on the Ledger nav item and a "■ ledger chain broken at #N" pill in the page header |
 
 The console MUST NEVER fill a gap with guessed data.
 
@@ -1094,3 +1254,55 @@ RETURN VERDICT
     ↓
 CONSOLE SHOWS IT — REDACTED, FROM THE API, NEVER GUESSED
 ```
+
+
+============================================================
+41. FRONTEND BUILD & DELIVERY
+============================================================
+
+Source layout (`frontend/`):
+
+```
+package.json, package-lock.json   exact versions only (no ^ or ~), lockfile committed
+vite.config.ts                    builds into ../src/ui (dashboard.html + assets/)
+dashboard.html                    Vite entry → <div id="root">
+src/main.tsx                      bundled fonts + tokens/base/components/pages CSS
+src/App.tsx                       shell, hash router, keys 1–8, call drawer
+src/api/types.ts                  response types mirroring the FastAPI models
+src/api/client.ts                 typed fetch client, SSE + polling + offline watchdog
+src/lib/                          formatting, labels, routes, toasts, hooks
+src/styles/                       tokens.css · base.css · components.css · pages.css
+src/components/ui|charts|call|shell
+src/pages/                        one file per page (sections 26–33)
+```
+
+Toolchain: React 19.3, TypeScript 7 (`strict`), Vite 8, @fontsource IBM Plex
+Sans and Mono (Latin, 400/500/600). There is no CSS framework, chart library
+or component kit. Charts are plain SVG.
+
+Commands:
+
+```
+make ui       npm ci → tsc --noEmit (strict) → vite build → src/ui/
+              then fails if src/ui references any external origin
+make ui-dev   Vite on :5173, proxying /v1 and /healthz to make serve on :8000
+make serve    FastAPI on :8000 serves the committed build + the API
+```
+
+Delivery:
+
+- The build output (`src/ui/dashboard.html` and the hashed files in `src/ui/assets/`) is committed. After any change under `frontend/`, run `make ui` and commit `src/ui/`.
+- `make run`, `docker build` and `docker run` never invoke Node. `.dockerignore` excludes `frontend/`; the image copies `src/`, `tests/` and `data/`, and the console arrives inside `src/ui/`.
+- `GET /` returns the shell with `Cache-Control: no-cache`. Asset names are content-hashed, so a rebuild is picked up on the next load.
+- `/ui`, `/ui/`, `/dashboard` and `/dashboard.html` 308-redirect to `/`.
+
+How the rules are checked (`tests/test_console_delivery.py`, run by `make run`):
+
+- `GET /` is the React shell, and every referenced asset and bundled font returns 200.
+- Legacy UI routes redirect to `/`.
+- No module under `src/` imports a template engine or Python UI framework (Jinja2, Flask, Streamlit, Gradio, Dash, NiceGUI, Panel, `HTMLResponse`, …), and none is pinned in the requirements.
+- The committed build contains no external URL. The only allowed strings are the SVG namespace and React's error-decoder link inside thrown messages; neither is ever fetched.
+
+The no-invented-data rule (section 36) is upheld in review: every number on
+screen is traced to a field of an API response. The console has no
+fixtures, no mock module and no fallback values.
