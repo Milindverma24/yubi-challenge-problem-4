@@ -5,31 +5,48 @@ export interface ToastMsg {
   id: number;
   text: string;
   kind: ToastKind;
+  durationMs: number;
 }
 
 type Listener = (list: ToastMsg[]) => void;
 
-let items: ToastMsg[] = [];
+const TOAST_TTL_MS = 2000;
+
+let current: ToastMsg | null = null;
+let activeTimer: number | null = null;
 let listeners: Listener[] = [];
 let seq = 0;
 
-const emit = () => listeners.forEach((l) => l(items));
+const emit = () => {
+  const snapshot = current ? [current] : [];
+  listeners.forEach((l) => l(snapshot));
+};
 
-export function dismissToast(id: number) {
-  items = items.filter((t) => t.id !== id);
+function clearActiveTimer() {
+  if (activeTimer !== null) {
+    window.clearTimeout(activeTimer);
+    activeTimer = null;
+  }
+}
+
+export function dismissToast(id?: number) {
+  if (id !== undefined && current?.id !== id) return;
+  clearActiveTimer();
+  current = null;
   emit();
 }
 
-/** Queue a toast. Errors stay longer and render in the error style. */
+/** Show a single non-stacking notification that auto-dismisses after 2 seconds. */
 export function toast(text: string, kind: ToastKind = "info") {
-  const m: ToastMsg = { id: ++seq, text, kind };
-  items = [...items.slice(-3), m];
+  clearActiveTimer();
+  const m: ToastMsg = { id: ++seq, text, kind, durationMs: TOAST_TTL_MS };
+  current = m;
   emit();
-  window.setTimeout(() => dismissToast(m.id), kind === "error" ? 7000 : 3800);
+  activeTimer = window.setTimeout(() => dismissToast(m.id), TOAST_TTL_MS);
 }
 
 export function useToasts(): ToastMsg[] {
-  const [list, setList] = useState<ToastMsg[]>(items);
+  const [list, setList] = useState<ToastMsg[]>(() => (current ? [current] : []));
   useEffect(() => {
     listeners.push(setList);
     return () => {

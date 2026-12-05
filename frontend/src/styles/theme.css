@@ -1259,7 +1259,7 @@
   .toasts {
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
     align-items: stretch;
   }
 

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { api, useApi, type Conn } from "../api/client";
-import type { BenchmarkReport, Overview, RecentRow } from "../api/types";
-import { BrandMark, IconChain, IconFile, IconShield, VerdictBadge } from "../components/ui";
-import { fmtInt, fmtUs, human } from "../lib/format";
+import type { BenchmarkReport, Overview } from "../api/types";
+import { BrandMark, IconChain, IconFile, IconShield } from "../components/ui";
+import { fmtInt, fmtUs } from "../lib/format";
 import { go } from "../lib/routes";
 import type { Session } from "../lib/session";
 import { Reveal, scrollToId, useInView, useReducedMotion } from "./motion";
@@ -50,7 +50,7 @@ export function Landing({
         Skip to content
       </a>
       <LandingNav session={session} onLogout={onLogout} />
-      <Hero data={data} conn={conn} openCall={openCall} />
+      <Hero />
       <main id="l-main">
         <Facts bench={bench} />
         <HowItWorks data={data} />
@@ -169,48 +169,7 @@ function LandingNav({ session, onLogout }: { session: Session | null; onLogout: 
 
 // ------------------------------------------------------------------ hero
 
-/**
- * Three chips from the live verdict feed. One slot is refreshed per tick, so
- * the hero stays calm at any call rate; non-PASS verdicts are preferred
- * because they say more. This only picks rows to show, it never judges them.
- */
-function useLiveChips(rows: RecentRow[] | undefined, every = 2600): RecentRow[] {
-  const latest = useRef<RecentRow[]>([]);
-  const [state, setState] = useState<{ slots: RecentRow[]; turn: number }>({ slots: [], turn: 0 });
-  useEffect(() => {
-    latest.current = rows ?? [];
-  }, [rows]);
-  useEffect(() => {
-    const tick = () => {
-      const all = latest.current;
-      const findings = all.filter((r) => r.action !== "PASS");
-      const pool = findings.length ? findings : all;
-      if (!pool.length) return;
-      setState((st) => {
-        if (st.slots.length < 3) return { slots: pool.slice(0, 3), turn: 0 };
-        const shown = new Set(st.slots.map((r) => r.call_id));
-        const fresh = pool.find((r) => !shown.has(r.call_id));
-        if (!fresh) return st;
-        const slots = [...st.slots];
-        slots[st.turn % 3] = fresh;
-        return { slots, turn: st.turn + 1 };
-      });
-    };
-    const first = window.setTimeout(tick, 300);
-    const t = window.setInterval(tick, every);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(t);
-    };
-  }, [every]);
-  return state.slots;
-}
-
-function Hero({ data, conn, openCall }: { data: Overview | null; conn: Conn; openCall: (id: string) => void }) {
-  const chips = useLiveChips(data?.recent);
-  const allFindings = chips.length > 0 && chips.every((r) => r.action !== "PASS");
-  const offline = conn === "offline";
-
+function Hero() {
   return (
     <PixelScene variant="hero" className="l-hero">
       <div className="l-hero-in">
@@ -230,21 +189,6 @@ function Hero({ data, conn, openCall }: { data: Overview | null; conn: Conn; ope
             </button>
           </div>
         </div>
-
-        {!offline && chips.length > 0 && (
-          <div className="l-chips" aria-label="Latest verdicts from the running auditor">
-            <span className="l-chips-title">
-              <span className="live-dot" aria-hidden="true" /> {allFindings ? "Recent findings" : "Recent verdicts"}
-            </span>
-            {chips.map((r, i) => (
-              <button key={`${i}-${r.call_id}`} type="button" className="l-chip" style={vars({ "--i": i })} onClick={() => openCall(r.call_id)}>
-                <VerdictBadge action={r.action} />
-                <span className="l-chip-cat trunc">{r.categories.length ? human(r.categories[0]) : "No findings"}</span>
-                <span className="l-chip-id mono">{r.call_id}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     </PixelScene>
   );

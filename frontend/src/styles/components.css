@@ -1121,32 +1121,55 @@
   z-index: 60;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
   align-items: flex-end;
   pointer-events: none;
 }
 
 .toast {
   pointer-events: auto;
+  position: relative;
+  overflow: hidden;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-3);
-  min-width: 280px;
-  max-width: 460px;
-  padding: 10px 10px 10px 14px;
+  min-width: 260px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 11px 10px 13px 14px;
   border-radius: var(--radius-card);
+  border: var(--hairline) solid rgba(255, 255, 255, 0.1);
   background: var(--ink-1);
   color: var(--on-ink);
   box-shadow: var(--shadow-float);
   font-size: var(--fs-13);
-  animation: toast-in var(--dur) var(--ease-out);
+  line-height: 1.35;
+  animation: toast-in var(--dur) var(--ease-spring);
+}
+
+.toast-ico {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--on-ink);
+}
+
+.toast-body {
+  min-width: 0;
 }
 
 .toast.err {
   background: var(--surface);
   color: var(--ink-1);
-  border: var(--hairline) solid rgba(180, 35, 24, 0.5);
+  border: var(--hairline) solid rgba(180, 35, 24, 0.45);
   box-shadow: var(--shadow-float), inset 3px 0 0 var(--error);
+}
+
+.toast.err .toast-ico {
+  background: var(--error-tint);
+  color: var(--error);
 }
 
 .toast-kind {
@@ -1158,14 +1181,39 @@
   margin-bottom: 2px;
 }
 
-.toast .btn.ghost {
+.toast-close {
   color: inherit;
-  opacity: 0.7;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.toast-close:hover {
+  opacity: 1;
+}
+
+.toast-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: toast-life var(--toast-ms, 2000ms) linear forwards;
+}
+
+.toast.err .toast-bar {
+  background: var(--error);
 }
 
 @keyframes toast-in {
-  from { transform: translateY(6px); opacity: 0; }
+  from { transform: translateY(8px) scale(0.98); opacity: 0; }
   to { transform: none; opacity: 1; }
+}
+
+@keyframes toast-life {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 /* ===================================================================== tooltip */
