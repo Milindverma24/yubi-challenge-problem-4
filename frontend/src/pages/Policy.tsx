@@ -208,7 +208,6 @@ function Compiled({ p }: { p: PolicyInfo }) {
             <thead>
               <tr>
                 <th scope="col">Label → category</th>
-                <th scope="col">Speaker</th>
                 <th scope="col" className="r">
                   Threshold
                 </th>
@@ -220,13 +219,13 @@ function Compiled({ p }: { p: PolicyInfo }) {
             <tbody>
               {c.semantic_labels.map((l) => (
                 <tr key={l.label}>
-                  <td className="cell-trunc">
+                  <td>
                     <span className="row g-2">
-                      <span className="trunc">{human(l.category)}</span>
+                      <span>{human(l.category)}</span>
                       <SeverityTag severity={l.severity} />
                     </span>
+                    <span className="t-12 ink-3">on {l.speaker} turns</span>
                   </td>
-                  <td className="t-12 ink-2">{l.speaker}</td>
                   <td className="r">
                     {l.effective_threshold.toFixed(2)}
                     {l.pinned_threshold === null && <span className="ink-3"> auto</span>}
