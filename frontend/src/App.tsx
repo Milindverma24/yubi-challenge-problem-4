@@ -3,10 +3,12 @@ import { flushSync } from "react-dom";
 import { useOverviewStream } from "./api/client";
 import { CallDrawer } from "./components/call/CallDrawer";
 import { Sidebar } from "./components/shell/Sidebar";
+import { Topbar } from "./components/shell/Topbar";
 import { PageHeader, ToastViewport } from "./components/ui";
 import { fmtClock, fmtInt } from "./lib/format";
 import { isTypingTarget } from "./lib/hooks";
-import { go, readRoute, ROUTES, type Route } from "./lib/routes";
+import { go, hashFor, readRoute, ROUTES, type Route } from "./lib/routes";
+import { signIn, signOut, useSession } from "./lib/session";
 import { Landing } from "./landing/Landing";
 import { prefersReducedMotion } from "./landing/motion";
 import { Agents } from "./pages/Agents";
@@ -17,6 +19,18 @@ import { Ledger } from "./pages/Ledger";
 import { LiveCall } from "./pages/LiveCall";
 import { Overview } from "./pages/Overview";
 import { Policy } from "./pages/Policy";
+import { SignIn } from "./pages/SignIn";
+
+/** Run a DOM update as a View Transition when the browser has it and motion is welcome. */
+function viewTransition(update: () => void) {
+  if ("startViewTransition" in document && !prefersReducedMotion()) {
+    document.startViewTransition(() => flushSync(update));
+  } else {
+    update();
+  }
+}
+
+const RAIL_KEY = "vg.rail";
 
 export function App() {
   const [route, setRoute] = useState<Route>(readRoute);
@@ -25,6 +39,38 @@ export function App() {
   const stale = conn === "offline";
 
   const routeRef = useRef(route);
+  const session = useSession();
+  const [rail, setRail] = useState(() => {
+    try {
+      return window.localStorage.getItem(RAIL_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleRail = useCallback(() => {
+    setRail((r) => {
+      try {
+        window.localStorage.setItem(RAIL_KEY, r ? "0" : "1");
+      } catch {
+        /* not persisted */
+      }
+      return !r;
+    });
+  }, []);
+
+  /** Programmatic navigation that also changes state in the same transition (sign-in, log-out). */
+  const navigate = useCallback((next: Route, alsoDo?: () => void) => {
+    viewTransition(() => {
+      alsoDo?.();
+      routeRef.current = next;
+      setRoute(next);
+      setCallId(null);
+      if (window.location.hash !== hashFor(next) && !(next === "home" && !window.location.hash)) {
+        window.history.pushState(null, "", hashFor(next));
+      }
+      window.scrollTo(0, 0);
+    });
+  }, []);
 
   // Hash routing; changing page always closes the call drawer. A real page
   // change cross-fades through the View Transitions API where the browser has
@@ -39,11 +85,8 @@ export function App() {
         setCallId(null);
         if (changed) window.scrollTo(0, 0);
       };
-      if (changed && "startViewTransition" in document && !prefersReducedMotion()) {
-        document.startViewTransition(() => flushSync(apply));
-      } else {
-        apply();
-      }
+      if (changed) viewTransition(apply);
+      else apply();
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -60,11 +103,21 @@ export function App() {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
+  // The console sits behind the demo sign-in; #/login while signed in goes straight in.
+  const gated = route !== "home" && (route === "login" || !session);
+  useEffect(() => {
+    if (route === "login" && session) navigate("overview");
+  }, [route, session, navigate]);
+
   useEffect(() => {
     const cur = ROUTES.find((r) => r.id === route);
-    document.title = cur ? `${cur.title} · Yubi Voice Guard` : "Yubi Voice Guard · audits every call your voice agents make";
-    document.documentElement.dataset.view = route === "home" ? "landing" : "console";
-  }, [route]);
+    document.title = gated
+      ? "Log in · Yubi Voice Guard"
+      : cur
+        ? `${cur.title} · Yubi Voice Guard`
+        : "Yubi Voice Guard · audits every call your voice agents make";
+    document.documentElement.dataset.view = route === "home" ? "landing" : gated ? "signin" : "console";
+  }, [route, gated]);
 
   const openCall = useCallback((id: string) => setCallId(id), []);
   const closeCall = useCallback(() => setCallId(null), []);
@@ -90,20 +143,31 @@ export function App() {
   if (route === "home") {
     return (
       <>
-        <Landing data={data} conn={conn} openCall={openCall} />
+        <Landing data={data} conn={conn} openCall={openCall} session={session} onLogout={() => signOut()} />
         {callId && <CallDrawer callId={callId} onClose={closeCall} />}
         <ToastViewport />
       </>
     );
   }
 
+  if (gated) {
+    const next: Route = route === "login" ? "overview" : route;
+    return (
+      <>
+        <SignIn onSignIn={(name) => navigate(next, () => signIn(name))} onBack={() => navigate("home")} />
+        <ToastViewport />
+      </>
+    );
+  }
+
   return (
-    <div className="app">
+    <div className={`app ${rail ? "is-rail" : ""}`}>
       <a className="sr-only" href="#main">
         Skip to content
       </a>
-      <Sidebar route={route} data={data} conn={conn} updatedAt={updatedAt} />
+      <Sidebar route={route} data={data} conn={conn} updatedAt={updatedAt} rail={rail} onToggleRail={toggleRail} />
       <main className="main" id="main">
+        {session && <Topbar route={route} session={session} onWebsite={() => navigate("home")} onLogout={() => navigate("home", signOut)} />}
         <div key={route} className={`page ${stale ? "is-stale" : ""}`}>
           <PageHeader title={cur.title} description={cur.description} actions={meta} />
           {route === "overview" && <Overview data={data} stale={stale} updatedAt={updatedAt} openCall={openCall} />}

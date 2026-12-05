@@ -646,6 +646,11 @@ Drill / simulator / tamper-drill endpoints   disabled outside staging
 The console MUST NOT be the place where permissions are enforced.
 Hiding a button is only UX. The API must refuse.
 
+The console's "Log in" screen is a demo sign-in. It asks only for a display
+name, stores it in the browser (localStorage) and shows it in the top bar.
+There is no password, because nothing is checked, and the screen says so.
+It is not access control: the API stays open exactly as described above.
+
 The HMAC checkpoint key is currently a fixed demo value in src/main.py.
 In production it MUST come from a secret store and be rotated.
 
@@ -712,7 +717,7 @@ Console rules:
 | POLICY       2026.12-r1@…|                                                |
 | LEDGER HEAD  e0b36fd2… ⧉ |                                                |
 +--------------------------+------------------------------------------------+
-   232 px, sticky
+   248 px (76 px collapsed), sticky
 ```
 
 - The page header holds the title, a one-line description and status pills: "generating N calls/s", "ledger chain broken at #N", or "offline · frozen at HH:MM:SS".
@@ -721,6 +726,9 @@ Console rules:
 - The route is in the URL hash (#/live), so pages can be linked and the back button works.
 - An empty or unknown hash opens the landing page (section 42). The sidebar brand links back to it. Keys 1–8 work there too.
 - Changing page closes any open call drawer and scrolls to the top.
+- Each item has an icon. The sidebar collapses to a 76 px icon rail (the choice is kept in localStorage); collapsed items keep their name as aria-label and title.
+- A sticky top bar holds the breadcrumb (group / page), a call search (Enter opens `#/calls?q=…`; the `/` key focuses it), a "Website" link back to `/`, and the user menu with "Log out".
+- Console pages sit behind the demo sign-in (section 23). Signed out, any console URL shows the sign-in screen and then opens the page that was asked for. "Log out" returns to the website.
 - The selected-page highlight is a single element that slides to the current item.
 - Page changes cross-fade through the View Transitions API where the browser has it. The sidebar is its own transition layer, so it holds still. Each page's blocks then rise 8 px into place, staggered by 40 ms. With reduced motion, changes are instant.
 
@@ -1021,8 +1029,11 @@ so false-positive behaviour can be shown too.
 34. VISUAL DESIGN SYSTEM
 ============================================================
 
-Aim: a calm operations tool, not a marketing page. Paper and ink, hairline
-rules, one accent for focus and selection, and colour reserved for verdicts.
+Aim: a calm, professional operations tool. A cool canvas, white rounded
+cards, hairline rules, one indigo accent for focus and selection, and colour
+reserved for verdicts. Softness comes from radius and space, never from
+gradients, glow or shadows. The landing page and the sign-in screen keep the
+warm paper (#f4f3ee) and blue accent (#2b4f8c) of the pixel art.
 
 All tokens live in `frontend/src/styles/tokens.css`. Components use roles,
 never raw hex.
@@ -1030,18 +1041,18 @@ never raw hex.
 Surfaces and ink (contrast on --surface):
 
 ```
---bg          #f4f3ee  paper (app background)
---surface     #fffefb  cards, tables, drawer
---surface-2   #f8f7f2  table header, hover
---surface-3   #eeece5  selected row, code wells
---sidebar     #efede6
---ink-1       #1b1b18  primary text         15.9:1
---ink-2       #4f4d47  secondary text        8.3:1
---ink-3       #67645c  labels                5.8:1 (≥ 4.9:1 on the sidebar)
---ink-4       #a29f96  disabled, decorative only
---rule        #e2dfd6  1 px hairlines
---rule-strong #cfcbbf  input borders, header underline
---accent      #2b4f8c  focus ring, links, selected nav (never a status)
+--bg          #f3f4f8  cool canvas (console background)
+--surface     #ffffff  cards, tables, drawer, sidebar
+--surface-2   #f7f8fb  hover
+--surface-3   #eef0f5  selected row, code wells, segmented track
+--ink-1       #171a2b  primary text         17.2:1
+--ink-2       #484c5f  secondary text        8.5:1
+--ink-3       #62677b  labels                5.6:1 (5.1:1 on --bg)
+--ink-4       #a4a8b8  disabled, decorative only
+--rule        #e7e9f0  1 px hairlines
+--rule-strong #d5d8e2  input borders, header underline
+--accent      #4f46e5  focus ring, links, selected nav pill (never a status);
+                       6.3:1 on --surface, and white on it is 6.3:1
 --error       #b42318  failed requests, offline (not a verdict colour)
 ```
 
@@ -1076,10 +1087,12 @@ Mono      IBM Plex Mono 400/500/600 (numbers, ids, hashes), tabular figures
 Sizes     11 (uppercase labels, +0.06em) · 12 · 13 (body) · 14 · 16 · 20 · 24
           landing only: 32 (figures), display clamp(28–44), hero clamp(34–52)
 Spacing   4 px base: 4 8 12 16 20 24 32 40 48
-Radius    3 px controls, 4 px cards
+Radius    8 px controls, 10 px nav items, 14 px cards and menus
 Shadow    one, only for floating layers (drawer, toast, tooltip)
 Motion    120 / 160 / 180 ms ease-out for controls; 280 ms --ease-spring
           (0.22, 1, 0.36, 1) for page enter, drawer and nav highlight;
+          sliding nav pill and segmented thumb; sidebar collapse; KPI
+          sparklines and latency lines draw in once on mount;
           all 0 ms under prefers-reduced-motion
 Rows      36 px (dense 32 px); controls 32 px (small 28 px)
 ```
@@ -1087,7 +1100,8 @@ Rows      36 px (dense 32 px); controls 32 px (small 28 px)
 Grid and breakpoints:
 
 ```
-Shell        232 px sidebar | content (max 1440 px, 24 px padding)
+Shell        248 px sidebar (76 px rail) | 64 px top bar over content
+             (max 1440 px, 28 px padding)
 Grid         12 columns, 16 px gutters (.grid12 > .c-N)
 ≥ 1280 px    full layouts (as drawn in sections 26–33)
 1100–1279    unequal splits (c-3 … c-9) stack to full width unless marked keep;
@@ -1279,10 +1293,12 @@ src/App.tsx                       shell, hash router, view transitions, keys 1�
 src/landing/                      landing page (section 42): pixel engine, scenes, previews
 src/api/types.ts                  response types mirroring the FastAPI models
 src/api/client.ts                 typed fetch client, SSE + polling + offline watchdog
-src/lib/                          formatting, labels, routes, toasts, hooks
-src/styles/                       tokens.css · base.css · components.css · pages.css · landing.css
+src/lib/                          formatting, labels, routes, toasts, hooks,
+                                  session (demo sign-in), curve (monotone smoothing)
+src/styles/                       tokens.css · base.css · components.css · pages.css
+                                  · theme.css (console look) · landing.css
 src/components/ui|charts|call|shell
-src/pages/                        one file per page (sections 26–33)
+src/pages/                        one file per page (sections 26–33) + SignIn.tsx
 ```
 
 Toolchain: React 19.3, TypeScript 7 (`strict`), Vite 8, @fontsource IBM Plex

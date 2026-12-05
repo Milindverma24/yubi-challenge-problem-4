@@ -81,15 +81,28 @@ export function Overview({
       )}
 
       <KpiRow cols={6} label="Live totals">
-        <KpiTile label="Calls audited" value={fmtInt(m.calls)} sub={`${fmtInt(lastMinTotal)} in the last 60 s · up ${fmtDuration(m.uptime_s)}`} stale={stale} />
+        <KpiTile
+          label="Calls audited"
+          value={fmtInt(m.calls)}
+          sub={`${fmtInt(lastMinTotal)} in the last 60 s · up ${fmtDuration(m.uptime_s)}`}
+          stale={stale}
+          spark={{ values: data.series.map((p) => p.calls), color: "var(--s1)" }}
+        />
         <KpiTile
           label="Halted"
           value={fmtInt(halts)}
           unit={m.calls ? fmtPct(halts / m.calls) : undefined}
           sub={`${fmtInt(m.actions.ESCALATE ?? 0)} escalated · ${fmtInt(m.actions.FLAG ?? 0)} flagged`}
           stale={stale}
+          spark={{ values: data.series.map((p) => p.HALT), color: "var(--halt)" }}
         />
-        <KpiTile label="Audit latency p50" value={fmtUs(m.latency_us.p50)} sub={`p99 ${fmtUs(m.latency_us.p99)} per call`} stale={stale} />
+        <KpiTile
+          label="Audit latency p50"
+          value={fmtUs(m.latency_us.p50)}
+          sub={`p99 ${fmtUs(m.latency_us.p99)} per call`}
+          stale={stale}
+          spark={{ values: data.series.filter((p) => p.calls > 0).map((p) => p.p50_us), color: "var(--s1)" }}
+        />
         <KpiTile
           label="Queue"
           value={fmtInt(m.queue.depth)}

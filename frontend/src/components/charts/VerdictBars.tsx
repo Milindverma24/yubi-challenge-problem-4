@@ -50,7 +50,7 @@ export function VerdictBars({ series, height = 188 }: { series: SeriesPoint[]; h
                 const y0 = y(acc);
                 acc += v;
                 const y1 = y(acc);
-                return <rect key={a} x={x} y={y1} width={w} height={Math.max(1, y0 - y1 - 1)} fill={STATUS_COLOR[a]} />;
+                return <rect key={a} x={x} y={y1} width={w} height={Math.max(1, y0 - y1 - 1)} rx={Math.min(2, w / 4)} fill={STATUS_COLOR[a]} />;
               })}
             </g>
           );

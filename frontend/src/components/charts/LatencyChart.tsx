@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SeriesPoint } from "../../api/types";
 import { fmtUs } from "../../lib/format";
+import { monotonePath } from "../../lib/curve";
 import { useWidth } from "../../lib/hooks";
 import { ChartTip, Legend, niceMax, SERIES, TipRow } from "./parts";
 
@@ -22,18 +23,20 @@ export function LatencyChart({ series, height = 168 }: { series: SeriesPoint[]; 
   const y = (v: number) => pad.t + ih - (v / max) * ih;
 
   // Seconds without calls have no latency: the line breaks instead of dropping to 0.
+  // Each unbroken run is a monotone curve, which never overshoots a measured point.
   const path = (k: "p50_us" | "p99_us") => {
-    let d = "";
-    let pen = false;
+    const runs: (readonly [number, number])[][] = [];
+    let run: (readonly [number, number])[] = [];
     series.forEach((p, i) => {
       if (!p.calls) {
-        pen = false;
+        if (run.length) runs.push(run);
+        run = [];
         return;
       }
-      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`;
-      pen = true;
+      run.push([x(i), y(p[k])]);
     });
-    return d;
+    if (run.length) runs.push(run);
+    return runs.filter((r) => r.length > 1).map(monotonePath).join("");
   };
   // A second with calls but none on either side has no segment to draw: mark it with a dot.
   const isolated = series.map((p, i) => p.calls > 0 && !series[i - 1]?.calls && !series[i + 1]?.calls);
@@ -65,7 +68,7 @@ export function LatencyChart({ series, height = 168 }: { series: SeriesPoint[]; 
           ))}
           <line className="axis-line" x1={pad.l} x2={W - pad.r} y1={pad.t + ih} y2={pad.t + ih} />
           {LINES.map((l) => (
-            <path key={l.key} d={path(l.key)} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <path key={l.key} className="draw-in" pathLength={1} d={path(l.key)} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           ))}
           {LINES.map((l) =>
             series.map((p, i) => (isolated[i] ? <circle key={`${l.key}-${i}`} cx={x(i)} cy={y(p[l.key])} r={3} fill={l.color} /> : null)),

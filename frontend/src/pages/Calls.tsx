@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, useApi } from "../api/client";
 import type { ActionName } from "../api/types";
 import { Button, Card, SearchInput, StaleNote, Toggle, VerdictFilter } from "../components/ui";
@@ -8,9 +8,17 @@ import { RecentTable } from "./Overview";
 
 const LIMIT = 200;
 
+const hashQuery = () => new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("q") ?? "";
+
 export function Calls({ openCall }: { openCall: (id: string) => void }) {
   const [action, setAction] = useState<ActionName | "">("");
-  const [search, setSearch] = useState("");
+  // The top bar's search opens this page as #/calls?q=…
+  const [search, setSearch] = useState(hashQuery);
+  useEffect(() => {
+    const on = () => setSearch(hashQuery());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
   const [live, setLive] = useState(true);
   const q = useDebounced(search.trim(), 250);
   const res = useApi(() => api.recent(LIMIT, action, q), [action, q, live], live ? 2500 : undefined);

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { Sparkline } from "../charts/Sparkline";
 import { Skeleton } from "./States";
 
 export function KpiRow({ cols, children, label }: { cols: number; children: ReactNode; label?: string }) {
@@ -21,11 +22,13 @@ export interface KpiTileProps {
   /** Last value from a dead connection: rendered greyed, never as live. */
   stale?: boolean;
   title?: string;
+  /** Optional trend from an API series (e.g. the last 60 s), drawn under the value. */
+  spark?: { values: number[]; color: string };
 }
 
-export function KpiTile({ label, value, unit, sub, delta, kind = "number", loading, stale, title }: KpiTileProps) {
+export function KpiTile({ label, value, unit, sub, delta, kind = "number", loading, stale, title, spark }: KpiTileProps) {
   return (
-    <div className={`kpi ${stale ? "is-stale" : ""}`} title={title}>
+    <div className={`kpi ${stale ? "is-stale" : ""} ${spark ? "has-spark" : ""}`} title={title}>
       <div className="micro">{label}</div>
       {loading ? (
         <>
@@ -40,6 +43,7 @@ export function KpiTile({ label, value, unit, sub, delta, kind = "number", loadi
             {delta && <span className="kpi-delta">{delta}</span>}
           </div>
           {sub !== undefined && <div className="kpi-sub">{sub}</div>}
+          {spark && <Sparkline values={spark.values} color={stale ? "var(--ink-4)" : spark.color} />}
         </>
       )}
     </div>

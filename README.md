@@ -118,7 +118,7 @@ The React + TypeScript console in `frontend/` is the only UI. There is no Python
 | Policy | YAML editor that validates as you type, publish with hot reload, and the compiled view: rate bands, classifier labels, flow rules |
 | Benchmark | The last `make run` report: replay vs. held-out results, per-category P/R/F1, a calibration reliability diagram and the `make run` gates. Smaller runs can be started in-app |
 
-The console shows only what the API returns. It never computes a verdict, threshold or count itself, and it has no mock data. Transcripts are always redacted. Live data arrives by server-sent events (`/v1/stream/events`, every 0.75 s), with 2 s polling as a fallback. If the API stops responding, the sidebar says **offline** and the figures grey out with the time they were frozen. Number keys 1–8 switch pages. To change the UI, run `make ui-dev` (Vite on :5173, proxying the API on :8000), then `make ui` to rebuild into `src/ui/` and commit the result. Both need Node 20.19+ or 22.12+.
+The console shows only what the API returns. It never computes a verdict, threshold or count itself, and it has no mock data. Transcripts are always redacted. Live data arrives by server-sent events (`/v1/stream/events`, every 0.75 s), with 2 s polling as a fallback. If the API stops responding, the sidebar says **offline** and the figures grey out with the time they were frozen. Number keys 1–8 switch pages, `/` focuses the call search, and the sidebar collapses to an icon rail. Console pages sit behind a demo sign-in that asks only for a display name. It is not access control: the API itself is open (DESIGN.md §23). To change the UI, run `make ui-dev` (Vite on :5173, proxying the API on :8000), then `make ui` to rebuild into `src/ui/` and commit the result. Both need Node 20.19+ or 22.12+.
 
 Screenshots at 1440×900, captured from a running `make serve` with synthetic traffic:
 
@@ -129,6 +129,7 @@ Screenshots at 1440×900, captured from a running `make serve` with synthetic tr
 | ![Inspector](docs/screenshots/inspect-1440.png) Inspector | ![Ledger](docs/screenshots/ledger-1440.png) Ledger |
 | ![Policy](docs/screenshots/policy-1440.png) Policy | ![Benchmark](docs/screenshots/benchmark-1440.png) Benchmark |
 | ![Call drawer](docs/screenshots/drawer-1440.png) Call drawer | ![Landing page](docs/screenshots/landing-1440.png) Landing page |
+| ![Sign-in](docs/screenshots/signin-1440.png) Demo sign-in | |
 
 ## Policy
 
@@ -148,7 +149,7 @@ src/engine/audit_ledger.py   hash chain, Merkle proofs, HMAC checkpoints
 src/simulator/               phrase bank (train/held-out split), generator, benchmark
 src/ui/                      committed console build (dashboard.html + assets/) and the console API's service helpers
 frontend/                    React + TypeScript source of the console (Vite; tokens, components/ui, pages)
-docs/screenshots/            console and landing page at 1440×900
+docs/screenshots/            console, sign-in and landing page at 1440×900
 tests/                       unit · invariants (Hypothesis) · adversarial · concurrency · API/UI
 ```
 

@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ActionName } from "../../api/types";
 
 export interface SegOption<T extends string> {
@@ -21,6 +21,21 @@ export function SegmentedControl<T extends string>({
   label: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // A single thumb slides under the selected option.
+  const [thumb, setThumb] = useState<{ x: number; w: number; ready: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const place = () => {
+      const el = box.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      if (!el) return setThumb(null);
+      setThumb((t) => ({ x: el.offsetLeft, w: el.offsetWidth, ready: t !== null }));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [value, options.length]);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     const enabled = options.filter((o) => !o.disabled);
@@ -34,7 +49,8 @@ export function SegmentedControl<T extends string>({
     e.preventDefault();
   };
   return (
-    <div className="seg" role="group" aria-label={label} ref={ref} onKeyDown={onKey}>
+    <div className={`seg ${thumb ? "has-thumb" : ""}`} role="group" aria-label={label} ref={ref} onKeyDown={onKey}>
+      {thumb && <span className={`seg-thumb ${thumb.ready ? "is-ready" : ""}`} aria-hidden="true" style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} />}
       {options.map((o) => (
         <button
           key={o.value}

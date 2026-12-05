@@ -5,6 +5,28 @@
    here stops under prefers-reduced-motion (see the end of this file).
    ========================================================================== */
 
+/* The landing keeps its warm paper and blue accent: the pixel art dissolves
+   into exactly this paper colour (scenes.ts). The console uses the cooler theme. */
+.landing,
+.signin {
+  --bg: #f4f3ee;
+  --surface: #fffefb;
+  --surface-2: #f8f7f2;
+  --surface-3: #eeece5;
+  --rule: #e2dfd6;
+  --rule-strong: #cfcbbf;
+  --accent: #2b4f8c;
+  --accent-ink: #223f70;
+  --accent-tint: rgba(43, 79, 140, 0.09);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(43, 79, 140, 0.55);
+  background: var(--bg);
+}
+
+html[data-view="landing"] body,
+html[data-view="signin"] body {
+  background: #f4f3ee;
+}
+
 .landing {
   overflow-x: clip;
   font-size: var(--fs-14);
@@ -301,9 +323,28 @@
   margin-left: auto;
 }
 
-.l-nav:not(.is-solid) .l-nav-cta {
+.l-nav:not(.is-solid) .l-btn-ink.l-nav-cta {
   background: #ffffff;
   color: var(--ink-1);
+}
+
+/* "Log in" / "Log out": text-weight button that inherits the nav colour */
+.l-btn-quiet {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.l-btn-quiet:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.l-nav.is-solid .l-btn-quiet {
+  border-color: var(--rule-strong);
+}
+
+.l-nav.is-solid .l-btn-quiet:hover {
+  background: var(--surface);
 }
 
 .l-menu {

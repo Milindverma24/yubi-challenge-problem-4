@@ -4,6 +4,7 @@ import type { Overview, RecentRow } from "../api/types";
 import { BrandMark, VerdictBadge } from "../components/ui";
 import { fmtInt, fmtUs, human } from "../lib/format";
 import { go } from "../lib/routes";
+import type { Session } from "../lib/session";
 import { Reveal, scrollToId, useInView, useReducedMotion } from "./motion";
 import { Orbit } from "./Orbit";
 import { PixelIcon } from "./PixelIcon";
@@ -25,13 +26,25 @@ const SECTIONS = [
 
 const vars = (v: Record<string, number | string>) => v as CSSProperties;
 
-export function Landing({ data, conn, openCall }: { data: Overview | null; conn: Conn; openCall: (id: string) => void }) {
+export function Landing({
+  data,
+  conn,
+  openCall,
+  session,
+  onLogout,
+}: {
+  data: Overview | null;
+  conn: Conn;
+  openCall: (id: string) => void;
+  session: Session | null;
+  onLogout: () => void;
+}) {
   return (
     <div className="landing">
       <a className="sr-only" href="#l-main" onClick={(e) => (e.preventDefault(), scrollToId("how"))}>
         Skip to content
       </a>
-      <LandingNav />
+      <LandingNav session={session} onLogout={onLogout} />
       <Hero data={data} conn={conn} openCall={openCall} />
       <main id="l-main">
         <Facts />
@@ -48,7 +61,7 @@ export function Landing({ data, conn, openCall }: { data: Overview | null; conn:
 
 // ------------------------------------------------------------------ nav
 
-function LandingNav() {
+function LandingNav({ session, onLogout }: { session: Session | null; onLogout: () => void }) {
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
@@ -106,6 +119,15 @@ function LandingNav() {
           ))}
         </nav>
         <div className="l-nav-end">
+          {session ? (
+            <button type="button" className="l-btn l-btn-quiet l-nav-cta" onClick={onLogout} title={`Signed in as ${session.name}`}>
+              Log out
+            </button>
+          ) : (
+            <button type="button" className="l-btn l-btn-quiet l-nav-cta" onClick={() => go("login")}>
+              Log in
+            </button>
+          )}
           <button type="button" className="l-btn l-btn-ink l-nav-cta" onClick={() => go("overview")}>
             Open console
           </button>
@@ -121,6 +143,16 @@ function LandingNav() {
             {s.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            if (session) onLogout();
+            else go("login");
+          }}
+        >
+          {session ? `Log out (${session.name})` : "Log in"}
+        </button>
         <button type="button" className="l-btn l-btn-ink" onClick={() => go("overview")}>
           Open console
         </button>
