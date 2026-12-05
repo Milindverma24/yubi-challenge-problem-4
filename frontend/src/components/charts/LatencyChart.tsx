@@ -35,6 +35,8 @@ export function LatencyChart({ series, height = 168 }: { series: SeriesPoint[]; 
     });
     return d;
   };
+  // A second with calls but none on either side has no segment to draw: mark it with a dot.
+  const isolated = series.map((p, i) => p.calls > 0 && !series[i - 1]?.calls && !series[i + 1]?.calls);
   const hp = hover !== null ? series[hover] : null;
 
   return (
@@ -65,6 +67,9 @@ export function LatencyChart({ series, height = 168 }: { series: SeriesPoint[]; 
           {LINES.map((l) => (
             <path key={l.key} d={path(l.key)} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           ))}
+          {LINES.map((l) =>
+            series.map((p, i) => (isolated[i] ? <circle key={`${l.key}-${i}`} cx={x(i)} cy={y(p[l.key])} r={3} fill={l.color} /> : null)),
+          )}
           {series.length > 0 &&
             [0, Math.floor(n / 2), n].map((i) => (
               <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n ? "end" : "middle"}>
