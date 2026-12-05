@@ -84,7 +84,7 @@ export function Orbit({ k, windowCalls }: { k?: number; windowCalls?: number }) 
           <g className="orbit-center">
             <rect x={C - 76} y={C - 24} width={152} height={48} rx={4} />
             <text x={C} y={C - 3} textAnchor="middle" className="t-main">
-              Voice Guard
+              VACHAN
             </text>
             <text x={C} y={C + 14} textAnchor="middle" className="t-sub">
               one verdict per turn

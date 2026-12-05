@@ -220,7 +220,7 @@ def create_app(engine: Any | None = None) -> Any:
         await bench.stop()
         await pipe.stop()
 
-    app = FastAPI(title="Yubi P4 — Voice Agent Safety Auditor", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="VACHAN — AI Voice Agent Safety & Invariant Auditor", version="1.0.0", lifespan=lifespan)
     app.mount("/assets", StaticFiles(directory=UI_DIR / "assets", check_dir=False), name="assets")
 
     @app.get("/", include_in_schema=False)

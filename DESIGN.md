@@ -1,10 +1,10 @@
-# YUBI VOICE GUARD — DESIGN SPECIFICATION
+# VACHAN — DESIGN SPECIFICATION
 
-Problem 4 — AI Voice Agent Safety & Invariant Verification
+AI Voice Agent Safety & Invariant Verification (Yubi Challenge — Problem 4)
 
 ## 1. PURPOSE
 
-Yubi Voice Guard is an independent auditor for autonomous voice agents that
+VACHAN is an independent auditor for autonomous voice agents that
 make financial calls (loans, cards, deposits, investments).
 
 It checks every call, after the fact or live turn by turn, and it MUST strictly enforce:
@@ -698,8 +698,8 @@ Console rules:
 
 ```
 +--------------------------+------------------------------------------------+
-| ■ Voice Guard            |  Overview                  (● generating 20/s) |
-|   YUBI · AGENT SAFETY    |  Live traffic and verdicts across every …      |
+| ■ VACHAN                 |  Overview                  (● generating 20/s) |
+|   AI VOICE AGENT SAFETY  |  Live traffic and verdicts across every …      |
 |                          |  ──────────────────────────────────────────    |
 | MONITOR                  |                                                |
 | ▌[1] Overview            |   page content: 12-column grid,                |

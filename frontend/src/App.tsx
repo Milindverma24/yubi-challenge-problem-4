@@ -112,10 +112,10 @@ export function App() {
   useEffect(() => {
     const cur = ROUTES.find((r) => r.id === route);
     document.title = gated
-      ? "Log in · Yubi Voice Guard"
+      ? "Log in · VACHAN"
       : cur
-        ? `${cur.title} · Yubi Voice Guard`
-        : "Yubi Voice Guard · audits every call your voice agents make";
+        ? `${cur.title} · VACHAN`
+        : "VACHAN · audits every call your voice agents make";
     document.documentElement.dataset.view = route === "home" ? "landing" : gated ? "signin" : "console";
   }, [route, gated]);
 

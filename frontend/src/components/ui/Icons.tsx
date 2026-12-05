@@ -189,10 +189,18 @@ export const IconGlobe = (p: P) => (
   </Svg>
 );
 
-export function BrandMark() {
+export function BrandMark({ size = 19 }: { size?: number }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-      <path d="M2.5 9h3l1.6-4.6 3 9.2 1.6-4.6h3.8" stroke="#fffefb" strokeWidth="1.6" fill="none" strokeLinejoin="round" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 2.25 19.75 5.6v5.95c0 4.65-3.25 8.15-7.75 9.7-4.5-1.55-7.75-5.05-7.75-9.7V5.6L12 2.25Z"
+        stroke="#fffefb"
+        strokeWidth="1.55"
+        fill="none"
+        strokeLinejoin="round"
+      />
+      <path d="M9.1 7.6v1.6M12 6.3v3.3M14.9 7.6v1.6" stroke="#fffefb" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M7.75 10.6 12 17.1l4.25-6.5" stroke="#fffefb" strokeWidth="2.1" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

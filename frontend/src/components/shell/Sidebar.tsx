@@ -77,13 +77,13 @@ export function Sidebar({
     <div className="sidebar-col">
       <aside className="sidebar" aria-label="Primary">
         <div className="brand-row">
-          <a className="brand" href="#/" aria-label="Voice Guard website" title={rail ? "Voice Guard website" : undefined}>
+          <a className="brand" href="#/" aria-label="VACHAN website" title={rail ? "VACHAN website" : undefined}>
             <span className="brand-mark">
               <BrandMark />
             </span>
             <span className="brand-text">
-              <span className="brand-name">Voice Guard</span>
-              <span className="brand-sub">Yubi · agent safety</span>
+              <span className="brand-name">VACHAN</span>
+              <span className="brand-sub">AI voice agent safety</span>
             </span>
           </a>
         </div>

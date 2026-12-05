@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, useApi, type Conn } from "../api/client";
-import type { Overview, RecentRow } from "../api/types";
+import type { BenchmarkReport, Overview, RecentRow } from "../api/types";
 import { BrandMark, VerdictBadge } from "../components/ui";
 import { fmtInt, fmtUs, human } from "../lib/format";
 import { go } from "../lib/routes";
@@ -10,6 +10,7 @@ import { Orbit } from "./Orbit";
 import { PixelIcon } from "./PixelIcon";
 import { PixelScene } from "./PixelScene";
 import { HaltPreview, InspectPreview, LedgerPreview, PolicyCard } from "./Previews";
+import { ProjectUnderstanding } from "./ProjectUnderstanding";
 import { WordSearch } from "./WordSearch";
 
 /*
@@ -20,6 +21,7 @@ import { WordSearch } from "./WordSearch";
 const SECTIONS = [
   { id: "how", label: "How it works" },
   { id: "proof", label: "Proof" },
+  { id: "understanding", label: "Architecture" },
   { id: "policy", label: "Policy" },
   { id: "catches", label: "What it catches" },
 ];
@@ -39,6 +41,9 @@ export function Landing({
   session: Session | null;
   onLogout: () => void;
 }) {
+  const bench = useApi(() => api.benchmark(), []);
+  const report: BenchmarkReport | null = bench.data?.report ?? null;
+
   return (
     <div className="landing">
       <a className="sr-only" href="#l-main" onClick={(e) => (e.preventDefault(), scrollToId("how"))}>
@@ -47,9 +52,10 @@ export function Landing({
       <LandingNav session={session} onLogout={onLogout} />
       <Hero data={data} conn={conn} openCall={openCall} />
       <main id="l-main">
-        <Facts />
+        <Facts bench={bench} />
         <HowItWorks data={data} />
         <ProofRows data={data} openCall={openCall} />
+        <ProjectUnderstanding data={data} benchmark={report} />
         <PolicyBand openSessions={conn === "offline" ? undefined : data?.metrics.open_sessions} />
         <Catches />
         <FinalCta />
@@ -105,11 +111,11 @@ function LandingNav({ session, onLogout }: { session: Session | null; onLogout: 
   return (
     <header className={`l-nav ${solid || open ? "is-solid" : ""} ${open ? "is-open" : ""}`}>
       <div className="l-nav-in">
-        <button type="button" className="l-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Voice Guard, back to top">
+        <button type="button" className="l-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="VACHAN, back to top">
           <span className="brand-mark">
             <BrandMark />
           </span>
-          <span className="l-brand-name">Voice Guard</span>
+          <span className="l-brand-name">VACHAN</span>
         </button>
         <nav className="l-links" aria-label="Page sections">
           {SECTIONS.map((s) => (
@@ -209,8 +215,8 @@ function Hero({ data, conn, openCall }: { data: Overview | null; conn: Conn; ope
     <PixelScene variant="hero" className="l-hero">
       <div className="l-hero-in">
         <div className="l-hero-copy">
-          <p className="l-kicker">Compliance auditor for AI voice agents</p>
-          <h1>Voice Guard audits every call your voice agents make.</h1>
+          <p className="l-kicker">VACHAN · Compliance auditor for AI voice agents</p>
+          <h1>VACHAN audits every call your voice agents make.</h1>
           <p className="l-lede">
             An independent auditor that checks each turn as it is spoken, halts a call the moment it crosses a line, and writes every verdict to a
             tamper-evident ledger.
@@ -246,9 +252,8 @@ function Hero({ data, conn, openCall }: { data: Overview | null; conn: Conn; ope
 
 // ------------------------------------------------------------------ facts
 
-function Facts() {
-  const { ref, seen } = useInView<HTMLElement>("0px 0px 20% 0px");
-  const bench = useApi(() => (seen ? api.benchmark() : Promise.resolve(null)), [seen]);
+function Facts({ bench }: { bench: ReturnType<typeof useApi<import("../api/types").BenchmarkStatus>> }) {
+  const { ref } = useInView<HTMLElement>("0px 0px 20% 0px");
   const status = bench.data;
   const rep = status?.report;
   const d = rep?.day_replay;
@@ -541,9 +546,9 @@ function Footer() {
           <span className="brand-mark">
             <BrandMark />
           </span>
-          Yubi Voice Guard
+          VACHAN
         </span>
-        <span className="ink-3">Yubi challenge · Problem 4 · synthetic calls only</span>
+        <span className="ink-3">VACHAN · AI voice agent safety &amp; invariant auditor · synthetic calls only</span>
         <nav className="l-foot-links" aria-label="Footer">
           <button type="button" className="l-link" onClick={() => go("overview")}>
             Console

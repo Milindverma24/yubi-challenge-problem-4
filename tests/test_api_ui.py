@@ -43,7 +43,7 @@ def _sample_call(call_id: str, agent_id: str = "agent-ui", extra_turns: list[tup
 def test_dashboard_html_and_overview(ui_client: TestClient) -> None:
     page = ui_client.get("/")
     assert page.status_code == 200
-    assert "Yubi Voice Guard" in page.text
+    assert "VACHAN" in page.text
     # The console is a prebuilt React bundle: every asset the page references must be served.
     import re
 

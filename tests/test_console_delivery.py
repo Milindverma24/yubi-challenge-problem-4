@@ -53,7 +53,7 @@ def test_root_serves_react_shell(client: TestClient) -> None:
     assert r.headers["content-type"].startswith("text/html")
     assert r.headers.get("cache-control") == "no-cache"
     assert '<div id="root"></div>' in r.text
-    assert "<title>Yubi Voice Guard</title>" in r.text
+    assert "<title>VACHAN</title>" in r.text
     # A React shell, not a server-rendered page: no data is baked into the HTML.
     assert "/v1/" not in r.text
 

@@ -1,6 +1,6 @@
-# Yubi Challenge — Problem 4: AI Voice Agent Safety & Invariant Verification
+# VACHAN — AI Voice Agent Safety & Invariant Verification
 
-A deterministic-first auditor for autonomous financial voice agents. It checks every call (in batch, or live turn by turn) for policy violations, regulatory breaches, prompt injection, PII leakage and conversation-flow invariants. It can **halt a live session on a critical breach**, **quarantine a misbehaving agent build**, and writes each verdict to a **tamper-evident, PII-free audit ledger**.
+> **Yubi Engineering Challenge — Problem 4:** A deterministic-first auditor for autonomous financial voice agents. It checks every call (in batch, or live turn by turn) for policy violations, regulatory breaches, prompt injection, PII leakage and conversation-flow invariants. It can **halt a live session on a critical breach**, **quarantine a misbehaving agent build**, and writes each verdict to a **tamper-evident, PII-free audit ledger**.
 
 ## One command
 
@@ -103,7 +103,7 @@ The global Merkle root of the 100k replay is identical on macOS and in the Linux
 
 ## Console (`make serve`, then open <http://localhost:8000>)
 
-`/` opens a short landing page: what Voice Guard does, with live panels fed by the same API (an Inspector run, the latest call halted by a rule, the ledger head, the compiled policy and the last benchmark report). The console starts at `/#/overview`.
+`/` opens the VACHAN overview landing page: an animated laptop console hero, live panels fed by the same API (an Inspector run, the latest call halted by a rule, the ledger head, the compiled policy and the last benchmark report), and an interactive **Full Project Understanding** architectural section (`#understanding`) with custom pipeline, redaction-vault and circuit-breaker illustrations plus a walkthrough of all 6 stages and 11 invariants. The console starts at `/#/overview`.
 
 The React + TypeScript console in `frontend/` is the only UI. There is no Python-rendered page and no template engine. Vite builds it into `src/ui/`: `dashboard.html` plus hashed JS, CSS and fonts in `assets/`. That build is committed, and FastAPI serves those files as they are next to the JSON/SSE API. Neither `make run` nor the Docker image needs Node. Old links (`/ui`, `/dashboard`) redirect to `/`. Fonts are bundled and nothing loads from a CDN; `tests/test_console_delivery.py` checks this.
 

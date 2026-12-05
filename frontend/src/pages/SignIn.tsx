@@ -35,7 +35,7 @@ export function SignIn({ onSignIn, onBack }: { onSignIn: (name: string) => void;
             <span className="brand-mark">
               <BrandMark />
             </span>
-            Voice Guard
+            VACHAN
           </a>
           <div className="signin-art-copy">
             <h2>The operator console</h2>
@@ -50,10 +50,10 @@ export function SignIn({ onSignIn, onBack }: { onSignIn: (name: string) => void;
             <span className="brand-mark">
               <BrandMark />
             </span>
-            Voice Guard
+            VACHAN
           </a>
           <h1>Log in</h1>
-          <p className="signin-lede">Sign in to open the Voice Guard console.</p>
+          <p className="signin-lede">Sign in to open the VACHAN console.</p>
 
           <label className="field">
             <span className="field-label">
