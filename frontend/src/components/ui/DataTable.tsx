@@ -72,7 +72,7 @@ export function DataTable<T>({
   const wrapStyle: CSSProperties | undefined = maxHeight !== undefined ? { maxHeight } : undefined;
 
   return (
-    <div className="table-wrap" style={wrapStyle}>
+    <div className="table-wrap" style={wrapStyle} tabIndex={0} role="region" aria-label={caption}>
       <table className={`table fixed ${dense ? "dense" : ""}`} style={minWidth ? { minWidth } : undefined}>
         <caption className="sr-only">{caption}</caption>
         <colgroup>

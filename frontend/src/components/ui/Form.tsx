@@ -20,7 +20,7 @@ export function Input({ mono, className, ...rest }: InputHTMLAttributes<HTMLInpu
 
 export function SearchInput({ value, onChange, placeholder, label, width }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; width?: number }) {
   return (
-    <span className="search" style={width ? { width } : undefined}>
+    <span className="search" style={width ? { width, maxWidth: "100%" } : undefined}>
       <IconSearch size={13} />
       <input
         className="input"

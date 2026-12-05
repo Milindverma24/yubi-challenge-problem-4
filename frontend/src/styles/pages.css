@@ -212,6 +212,7 @@
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
   height: min(640px, calc(100vh - 330px));
+  height: min(640px, calc(100dvh - 330px));
   min-height: 360px;
   border: var(--hairline) solid var(--rule-strong);
   border-radius: var(--radius);
@@ -365,4 +366,46 @@
 
 .table.min-640 {
   min-width: 640px;
+}
+
+@media (max-width: 1023px) {
+  .bench-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+    width: 100%;
+  }
+
+  .editor {
+    height: min(440px, 54dvh);
+    min-height: 280px;
+  }
+
+  .example {
+    height: auto;
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+
+@media (max-width: 639px) {
+  .scenario-list {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  .composer {
+    padding: 10px 12px;
+  }
+
+  .composer .input {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .band {
+    grid-template-columns: 78px minmax(0, 1fr) 62px;
+    gap: var(--sp-2);
+  }
 }

@@ -9,7 +9,7 @@ export function Reliability({ bins, height = 248 }: { bins: ReliabilityBin[]; he
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const pad = { l: 56, r: 16, t: 16, b: 36 };
-  const side = Math.min(W - pad.l - pad.r, height - pad.t - pad.b);
+  const side = Math.max(40, Math.min(W - pad.l - pad.r, height - pad.t - pad.b));
   const x = (v: number) => pad.l + v * side;
   const y = (v: number) => pad.t + side - v * side;
   const maxN = Math.max(1, ...bins.map((b) => b.n));

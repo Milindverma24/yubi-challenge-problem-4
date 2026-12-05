@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { fmtClock } from "../../lib/format";
 import { isTypingTarget } from "../../lib/hooks";
 import { groupOf, ROUTES, type Route } from "../../lib/routes";
@@ -6,7 +6,23 @@ import { initials, type Session } from "../../lib/session";
 import { IconChevronDown, IconGlobe, IconLogout, IconSearch } from "../ui";
 
 /** Breadcrumb, call search, a link to the website and the signed-in user's menu. */
-export function Topbar({ route, session, onWebsite, onLogout }: { route: Route; session: Session; onWebsite: () => void; onLogout: () => void }) {
+export function Topbar({
+  route,
+  session,
+  menuOpen,
+  menuBtnRef,
+  onMenuOpen,
+  onWebsite,
+  onLogout,
+}: {
+  route: Route;
+  session: Session;
+  menuOpen?: boolean;
+  menuBtnRef?: RefObject<HTMLButtonElement | null>;
+  onMenuOpen?: () => void;
+  onWebsite: () => void;
+  onLogout: () => void;
+}) {
   const info = ROUTES.find((r) => r.id === route);
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -24,6 +40,21 @@ export function Topbar({ route, session, onWebsite, onLogout }: { route: Route; 
 
   return (
     <header className="topbar">
+      {onMenuOpen && (
+        <button
+          ref={menuBtnRef}
+          type="button"
+          className="top-menu-btn"
+          onClick={onMenuOpen}
+          aria-expanded={menuOpen}
+          aria-controls="console-sidebar"
+          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+        >
+          <svg width={16} height={16} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true">
+            <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+          </svg>
+        </button>
+      )}
       <nav className="crumbs" aria-label="Breadcrumb">
         <span>{groupOf(route)}</span>
         <span className="sep" aria-hidden="true">

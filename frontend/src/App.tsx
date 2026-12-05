@@ -47,6 +47,8 @@ export function App() {
       return false;
     }
   });
+  const [mobileNav, setMobileNav] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
   const toggleRail = useCallback(() => {
     setRail((r) => {
       try {
@@ -65,6 +67,7 @@ export function App() {
       routeRef.current = next;
       setRoute(next);
       setCallId(null);
+      setMobileNav(false);
       if (window.location.hash !== hashFor(next) && !(next === "home" && !window.location.hash)) {
         window.history.pushState(null, "", hashFor(next));
       }
@@ -83,6 +86,7 @@ export function App() {
       const apply = () => {
         setRoute(next);
         setCallId(null);
+        setMobileNav(false);
         if (changed) window.scrollTo(0, 0);
       };
       if (changed) viewTransition(apply);
@@ -165,9 +169,31 @@ export function App() {
       <a className="sr-only" href="#main">
         Skip to content
       </a>
-      <Sidebar route={route} data={data} conn={conn} updatedAt={updatedAt} rail={rail} onToggleRail={toggleRail} />
+      <Sidebar
+        route={route}
+        data={data}
+        conn={conn}
+        updatedAt={updatedAt}
+        rail={rail}
+        onToggleRail={toggleRail}
+        mobileOpen={mobileNav}
+        onCloseMobile={() => {
+          setMobileNav(false);
+          menuBtnRef.current?.focus();
+        }}
+      />
       <main className="main" id="main">
-        {session && <Topbar route={route} session={session} onWebsite={() => navigate("home")} onLogout={() => navigate("home", signOut)} />}
+        {session && (
+          <Topbar
+            route={route}
+            session={session}
+            menuOpen={mobileNav}
+            menuBtnRef={menuBtnRef}
+            onMenuOpen={() => setMobileNav((o) => !o)}
+            onWebsite={() => navigate("home")}
+            onLogout={() => navigate("home", signOut)}
+          />
+        )}
         <div key={route} className={`page ${stale ? "is-stale" : ""}`}>
           <PageHeader title={cur.title} description={cur.description} actions={meta} />
           {route === "overview" && <Overview data={data} stale={stale} updatedAt={updatedAt} openCall={openCall} />}

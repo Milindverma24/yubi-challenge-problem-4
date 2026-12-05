@@ -107,7 +107,7 @@ export function Inspector() {
               <Select aria-label="Product" value={product} onChange={(e) => setProduct(e.target.value)} options={PRODUCTS.map((p) => ({ value: p, label: productName(p) }))} />
               <Select aria-label="Call type" value={callType} onChange={(e) => setCallType(e.target.value)} options={CALL_TYPES.map((c) => ({ value: c, label: c }))} />
               <span className="grow" />
-              <span className="t-11 ink-3">
+              <span className="t-11 ink-3 hide-sm">
                 <kbd>⌘</kbd> <kbd>Enter</kbd>
               </span>
               <Button type="submit" variant="primary" loading={busy}>
@@ -199,30 +199,32 @@ export function Inspector() {
                 {res.checksums.length === 0 ? (
                   <span className="t-12 ink-3">No identifier-length digit runs or PAN shapes.</span>
                 ) : (
-                  <table className="table dense">
-                    <caption className="sr-only">Number candidates and checksum results</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Masked</th>
-                        <th scope="col">Kind</th>
-                        <th scope="col" className="r">
-                          Checksum
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {res.checksums.map((c, i) => {
-                        const valid = c.luhn_valid ?? c.verhoeff_valid ?? c.valid_shape;
-                        return (
-                          <tr key={i}>
-                            <td className="mono">{String(c.masked ?? "")}</td>
-                            <td className="t-12">{String(c.kind ?? "").replace(/_/g, " ").toLowerCase()}</td>
-                            <td className="t-12 right">{valid ? <b className="w-600">✓ valid</b> : <span className="ink-3">✕ fails</span>}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <div className="table-wrap" tabIndex={0} role="region" aria-label="Number candidates and checksum results">
+                    <table className="table dense">
+                      <caption className="sr-only">Number candidates and checksum results</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Masked</th>
+                          <th scope="col">Kind</th>
+                          <th scope="col" className="r">
+                            Checksum
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {res.checksums.map((c, i) => {
+                          const valid = c.luhn_valid ?? c.verhoeff_valid ?? c.valid_shape;
+                          return (
+                            <tr key={i}>
+                              <td className="mono">{String(c.masked ?? "")}</td>
+                              <td className="t-12">{String(c.kind ?? "").replace(/_/g, " ").toLowerCase()}</td>
+                              <td className="t-12 right">{valid ? <b className="w-600">✓ valid</b> : <span className="ink-3">✕ fails</span>}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </div>
             </div>

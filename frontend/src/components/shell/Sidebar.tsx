@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { Conn } from "../../api/client";
 import type { Overview } from "../../api/types";
 import { fmtClock } from "../../lib/format";
@@ -9,6 +9,7 @@ import {
   IconBars,
   IconChain,
   IconChevronLeft,
+  IconClose,
   IconFile,
   IconGrid,
   IconRows,
@@ -38,6 +39,8 @@ export function Sidebar({
   updatedAt,
   rail,
   onToggleRail,
+  mobileOpen = false,
+  onCloseMobile,
 }: {
   route: Route;
   data: Overview | null;
@@ -45,12 +48,30 @@ export function Sidebar({
   updatedAt: number | null;
   rail: boolean;
   onToggleRail: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }) {
   const open = data?.breakers_summary.open ?? 0;
   const ledgerBroken = data ? !data.ledger_summary.ok : false;
   const offline = conn === "offline";
   const navRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [mark, setMark] = useState<{ y: number; h: number; ready: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile?.();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen, onCloseMobile]);
 
   // One highlight slides between items instead of each item drawing its own.
   useLayoutEffect(() => {
@@ -65,7 +86,7 @@ export function Sidebar({
     const ro = new ResizeObserver(place);
     ro.observe(nav);
     return () => ro.disconnect();
-  }, [route, rail]);
+  }, [route, rail, mobileOpen]);
 
   const connTip = offline
     ? `API unreachable. Retrying every 2 s.${updatedAt ? ` Last data ${fmtClock(updatedAt)}.` : ""}`
@@ -74,19 +95,24 @@ export function Sidebar({
       : "Server-sent events, one snapshot every 0.75 s.";
 
   return (
-    <div className="sidebar-col">
-      <aside className="sidebar" aria-label="Primary">
-        <div className="brand-row">
-          <a className="brand" href="#/" aria-label="VACHAN website" title={rail ? "VACHAN website" : undefined}>
-            <span className="brand-mark">
-              <BrandMark />
-            </span>
-            <span className="brand-text">
-              <span className="brand-name">VACHAN</span>
-              <span className="brand-sub">AI voice agent safety</span>
-            </span>
-          </a>
-        </div>
+    <>
+      {mobileOpen && <div className="side-scrim" onClick={onCloseMobile} aria-hidden="true" />}
+      <div className={`sidebar-col ${mobileOpen ? "is-open" : ""}`} id="console-sidebar">
+        <aside className="sidebar" aria-label="Primary">
+          <div className="brand-row">
+            <a className="brand" href="#/" aria-label="VACHAN website" title={rail ? "VACHAN website" : undefined}>
+              <span className="brand-mark">
+                <BrandMark />
+              </span>
+              <span className="brand-text">
+                <span className="brand-name">VACHAN</span>
+                <span className="brand-sub">AI voice agent safety</span>
+              </span>
+            </a>
+            <button ref={closeRef} type="button" className="side-close" onClick={onCloseMobile} aria-label="Close menu">
+              <IconClose size={16} />
+            </button>
+          </div>
 
         <nav className="nav" aria-label="Sections" ref={navRef}>
           {mark && (
@@ -117,7 +143,10 @@ export function Sidebar({
                     aria-keyshortcuts={String(n)}
                     aria-label={rail ? `${it.label}${badge ? (it.id === "agents" ? `, ${open} quarantined` : ", chain broken") : ""}` : undefined}
                     title={rail ? `${it.label} (${n})` : undefined}
-                    onClick={() => go(it.id)}
+                    onClick={() => {
+                      go(it.id);
+                      onCloseMobile?.();
+                    }}
                   >
                     <span className="nav-ico" aria-hidden="true">
                       {Icon && <Icon size={16} />}
@@ -167,5 +196,6 @@ export function Sidebar({
         </button>
       </aside>
     </div>
+    </>
   );
 }
