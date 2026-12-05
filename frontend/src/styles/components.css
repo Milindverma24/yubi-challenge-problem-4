@@ -2019,6 +2019,12 @@
   view-transition-name: sidebar;
 }
 
+/* The cross-fade is decoration only: clicks pass through it to the new page,
+   so a click made while it plays is never swallowed. */
+::view-transition {
+  pointer-events: none;
+}
+
 ::view-transition-old(root) {
   animation: vt-out 140ms var(--ease-out) both;
 }

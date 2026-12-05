@@ -468,75 +468,6 @@ html[data-view="signin"] body {
   margin-top: 28px;
 }
 
-.l-chips {
-  position: absolute;
-  left: 58%;
-  top: 31%;
-  width: min(340px, 30vw);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transform: translate3d(0, calc(var(--scroll, 0) * -110px), 0);
-}
-
-.l-chips-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #ffffff;
-  font-size: var(--fs-12);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
-
-.l-chips-title .live-dot {
-  background: #ffffff;
-}
-
-.l-chip {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 10px;
-  padding: 10px 12px;
-  border: var(--hairline) solid var(--rule-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
-  color: var(--ink-1);
-  text-align: left;
-  margin-left: calc(var(--i) * 28px);
-  animation: l-chip-in 700ms var(--ease-spring) both, l-bob 6s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * 120ms), calc(var(--i) * -1.7s);
-  transition: border-color var(--dur) var(--ease-out);
-}
-
-.l-chip:hover {
-  border-color: var(--accent);
-}
-
-.l-chip-cat {
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
-}
-
-.l-chip-id {
-  grid-column: 1 / -1;
-  font-size: var(--fs-11);
-  color: var(--ink-3);
-}
-
-@keyframes l-chip-in {
-  from { opacity: 0; translate: 0 14px; }
-  to { opacity: 1; translate: 0 0; }
-}
-
-@keyframes l-bob {
-  from { transform: translateY(-3px); }
-  to { transform: translateY(3px); }
-}
-
 /* ---- facts strip --------------------------------------------------------- */
 
 .l-facts {
@@ -1438,10 +1369,6 @@ html[data-view="signin"] body {
 /* ---- responsive ---------------------------------------------------------- */
 
 @media (max-width: 1099px) {
-  .l-chips {
-    display: none;
-  }
-
   .orbit-wrap {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -1583,15 +1510,13 @@ html[data-view="signin"] body {
     transform: none;
   }
 
-  .l-hero-copy,
-  .l-chips {
+  .l-hero-copy {
     opacity: 1;
     transform: none;
   }
 
   .px-clouds canvas,
   .px-wave i,
-  .l-chip,
   .orbit-wrap.is-live .orbit-ring.inner,
   .orbit-wrap.is-live .orbit-spoke.on,
   .l-tab.timing::after {

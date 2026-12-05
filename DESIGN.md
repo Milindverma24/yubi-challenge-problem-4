@@ -1346,9 +1346,7 @@ colour always sits next to its word.
 Nav        transparent over the hero, paper once scrolled. Section links scroll
            without touching the hash (the hash is the router). "Open console"
            goes to #/overview. Under 900 px a menu button opens it; Esc closes it.
-Hero       pixel-art scene, headline, two CTAs (console, live call), and three
-           chips from the overview feed: findings preferred, one chip
-           refreshed every 2.6 s. Hidden offline and under 1100 px.
+Hero       pixel-art scene, headline and two CTAs (console, live call)
 Facts      up to four figures from the stored benchmark report, captioned with
            its source (make run or an in-app run) and "synthetic, an upper bound"
 How        the seven layers around one verdict. k and the window come from the
