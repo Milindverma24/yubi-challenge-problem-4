@@ -60,6 +60,12 @@ const P = {
   flower: ["#f6e7a1", "#ffffff", "#d9c9f5"].map(hex),
   stem: hex("#3b8834"),
   paper: hex("#f4f3ee"),
+  skyBright: ["#2a76dc", "#3e8ce6", "#58a4ef", "#77bbf6", "#9ad0fa"].map(hex),
+  petal: ["#e39d14", "#f5c224", "#ffdf59", "#fff09c"].map(hex),
+  seed: ["#27190e", "#3f2b1c", "#5a3d28", "#785233"].map(hex),
+  beeBody: hex("#171a2b"),
+  beeBand: hex("#ffd83d"),
+  beeWing: hex("#e7f1fb"),
 };
 
 function skyLayer(W: number, H: number, px: number, mobile: boolean): Raster {
@@ -396,4 +402,135 @@ export function drawBand(W: number, H: number, px: number, mobile: boolean, seed
   dissolve(fg, W, H - 1, mobile ? 8 : 12, false, seed + 31, [P.grass[3], P.grass[4]]);
 
   return { layers: { sky, clouds, near, fg } };
+}
+
+function sunflower(r: Raster, cx: number, cy: number, petalR: number, coreR: number, stemBot: number, seed: number) {
+  // leafy curved stalk
+  for (let y = Math.round(cy + coreR * 0.4); y <= stemBot; y++) {
+    const t = (y - cy) / Math.max(1, stemBot - cy);
+    const sx = Math.round(cx + Math.sin(t * 2.1) * 1.4);
+    const w = Math.max(1, Math.round(petalR * 0.14));
+    for (let dx = -Math.floor(w / 2); dx <= Math.floor(w / 2); dx++) {
+      r.set(sx + dx, y, P.leaf[dx < 0 ? 4 : 2]);
+    }
+    if (Math.abs(t - 0.55) < 0.08 && petalR >= 8) {
+      for (let lx = 1; lx <= Math.round(petalR * 0.45); lx++) {
+        r.set(sx + lx, y - Math.round(lx * 0.35), P.leaf[4]);
+        r.set(sx + lx, y - Math.round(lx * 0.35) + 1, P.leaf[2]);
+      }
+    }
+  }
+
+  // golden ring of notched petals
+  const x0 = Math.floor(cx - petalR - 1);
+  const x1 = Math.ceil(cx + petalR + 1);
+  const y0 = Math.floor(cy - petalR - 1);
+  const y1 = Math.ceil(cy + petalR + 1);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= coreR * 0.9 || dist > petalR) continue;
+      const angle = Math.atan2(dy, dx);
+      const lobe = 0.78 + 0.22 * Math.cos(angle * 16 + seed * 0.1);
+      if (dist > petalR * lobe) continue;
+      const shade = -(dx * 0.4 + dy * 0.7) / Math.max(1, petalR);
+      const n = (hash2(x, y, seed + 13) - 0.5) * 0.35;
+      const idx = dist < coreR * 1.28 ? 0 : shade + n > 0.25 ? 3 : shade + n > -0.1 ? 2 : 1;
+      r.set(x, y, P.petal[idx]);
+    }
+  }
+
+  // deep brown textured seed core
+  for (let y = Math.floor(cy - coreR); y <= Math.ceil(cy + coreR); y++) {
+    for (let x = Math.floor(cx - coreR); x <= Math.ceil(cx + coreR); x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > coreR) continue;
+      const rim = d > coreR * 0.78;
+      const dot = bayer(x, y) > 0.55;
+      const cIdx = rim ? (dot ? 2 : 1) : dot ? 3 : 0;
+      r.set(x, y, P.seed[cIdx]);
+    }
+  }
+}
+
+/** Sunny sky + pixel meadow + sunflowers card shown in the landing footer. */
+export function drawFooterCard(W: number, H: number, seed = 404): Raster {
+  const rand = seeded(seed);
+  const r = new Raster(W, H);
+
+  // bright stepped sky
+  for (let y = 0; y < H; y++) {
+    const f = (y / Math.max(1, H * 0.75)) * (P.skyBright.length - 1);
+    const i = Math.min(P.skyBright.length - 2, Math.floor(f));
+    const frac = f - i;
+    for (let x = 0; x < W; x++) {
+      const next = frac > 0.55 && bayer(x, y) < (frac - 0.55) / 0.45;
+      r.set(x, y, P.skyBright[Math.min(P.skyBright.length - 1, i + (next ? 1 : 0))]);
+    }
+  }
+
+  cloud(r, W * 0.76, H * 0.22, W * 0.46, rand, P.cloud);
+  cloud(r, W * 0.52, H * 0.42, W * 0.3, rand, P.cloud);
+
+  // rolling far green hill + bright meadow
+  const hy = Math.round(H * 0.67);
+  for (let x = 0; x < W; x++) {
+    const hillTop = Math.round(hy - Math.sin((x / Math.max(1, W)) * Math.PI * 1.1 + 0.4) * (H * 0.08));
+    for (let y = hillTop; y < H; y++) {
+      r.set(x, y, P.hill[y - hillTop < 2 ? 0 : 1]);
+    }
+  }
+  const gy = Math.round(H * 0.71);
+  const top = ground(r, W, H, gy, seed + 5);
+  flowers(r, 0, W, top, H, Math.round(W * 0.22), rand);
+
+  // hero sunflower top-left + smaller blooms across the meadow
+  const hx = Math.round(W * 0.21);
+  const hyF = Math.round(H * 0.16);
+  const hRad = Math.max(10, Math.round(W * 0.25));
+  const hCore = Math.max(4, Math.round(W * 0.11));
+  sunflower(r, hx, hyF, hRad, hCore, H, seed + 1);
+  sunflower(r, Math.round(W * 0.74), Math.round(H * 0.51), Math.max(5, Math.round(W * 0.095)), Math.max(2, Math.round(W * 0.045)), H, seed + 2);
+  sunflower(r, Math.round(W * 0.36), Math.round(H * 0.62), Math.max(4, Math.round(W * 0.075)), Math.max(2, Math.round(W * 0.035)), H, seed + 3);
+  sunflower(r, Math.round(W * 0.89), Math.round(H * 0.64), Math.max(3, Math.round(W * 0.065)), Math.max(2, Math.round(W * 0.03)), H, seed + 4);
+
+  // pixel bumblebee resting beside hero core
+  const bx = Math.round(hx + hCore * 0.75);
+  const by = Math.round(hyF + hCore * 0.18);
+  r.rect(bx - 2, by - 3, 2, 2, P.beeWing);
+  r.rect(bx, by - 3, 2, 1, P.beeWing);
+  r.rect(bx - 2, by - 1, 5, 3, P.beeBody);
+  r.rect(bx - 1, by - 1, 1, 3, P.beeBand);
+  r.rect(bx + 1, by - 1, 1, 3, P.beeBand);
+
+  return r;
+}
+
+/** Dithered bright meadow grass fringe anchored to the bottom page edge. */
+export function drawGrassFringe(W: number, H: number, seed = 888): Raster {
+  const r = new Raster(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) r.set(x, y, P.paper);
+  }
+  const palette = [P.leaf[3], P.leaf[4], P.grass[3], P.grass[4], P.grass[5]];
+  for (let x = 0; x < W; x++) {
+    const crest = H * 0.52 + Math.sin(x * 0.14) * 1.4 + noise(x * 0.35, 2, seed) * 2.6;
+    for (let y = Math.max(0, Math.floor(crest)); y < H; y++) {
+      const depth = (y - crest) / Math.max(1, H - crest);
+      const tex = noise(x * 0.35, y * 0.35, seed + 7);
+      const keep = depth > 0.42 || hash2(x, y, seed + 11) < depth * 2.2;
+      if (!keep) continue;
+      const ci = Math.min(palette.length - 1, Math.max(0, Math.floor((tex * 0.65 + bayer(x, y) * 0.35) * palette.length)));
+      r.set(x, y, palette[ci]);
+    }
+    // isolated upward grass blade tips and confetti specks
+    if (hash2(x, 19, seed + 2) < 0.35) {
+      const tipY = Math.max(0, Math.floor(crest - 1 - hash2(x, 23, seed) * 3));
+      r.set(x, tipY, palette[4]);
+      if (hash2(x, 29, seed) < 0.4 && tipY > 0) r.set(x, tipY - 1, palette[3]);
+    }
+  }
+  return r;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "./motion";
-import { drawBand, drawHero, LAYERS, type LaptopGeo, type LayerName, type Rect } from "./scenes";
+import { drawBand, drawFooterCard, drawGrassFringe, drawHero, LAYERS, type LaptopGeo, type LayerName, type Rect } from "./scenes";
 
 /** Scroll factor per layer: far layers sink faster, so they appear to move less. */
 const PARALLAX: Partial<Record<LayerName, number>> = { sky: 0.5, clouds: 0.42, far: 0.3, near: 0.12 };
@@ -179,6 +179,49 @@ export function PixelScene({ variant, className = "", children }: { variant: "he
         ))}
       </div>
       {children}
+    </div>
+  );
+}
+
+/** Single-layer responsive pixel-art canvas (sunflower card or bottom grass fringe). */
+export function PixelGraphic({ kind, px = 4, className = "" }: { kind: "footerCard" | "grassFringe"; px?: number; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let timer = 0;
+    let last = "";
+    const draw = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width < 1 || height < 1) return;
+      const step = width < 700 ? Math.max(3, px - 1) : px;
+      const W = Math.ceil(width / step);
+      const H = Math.ceil(height / step);
+      const key = `${W}x${H}`;
+      if (key === last) return;
+      last = key;
+      const raster = kind === "footerCard" ? drawFooterCard(W, H) : drawGrassFringe(W, H);
+      if (canvas.current) raster.paint(canvas.current);
+      setSize({ width: W * step, height: H * step });
+    };
+    draw();
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(draw, 120);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [kind, px]);
+
+  return (
+    <div ref={box} className={`px-graphic ${className}`} aria-hidden="true">
+      <canvas ref={canvas} style={size} />
     </div>
   );
 }

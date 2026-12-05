@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, useApi, type Conn } from "../api/client";
 import type { BenchmarkReport, Overview, RecentRow } from "../api/types";
-import { BrandMark, VerdictBadge } from "../components/ui";
+import { BrandMark, IconChain, IconFile, IconShield, VerdictBadge } from "../components/ui";
 import { fmtInt, fmtUs, human } from "../lib/format";
 import { go } from "../lib/routes";
 import type { Session } from "../lib/session";
 import { Reveal, scrollToId, useInView, useReducedMotion } from "./motion";
 import { Orbit } from "./Orbit";
 import { PixelIcon } from "./PixelIcon";
-import { PixelScene } from "./PixelScene";
+import { PixelGraphic, PixelScene } from "./PixelScene";
 import { HaltPreview, InspectPreview, LedgerPreview, PolicyCard } from "./Previews";
 import { ProjectUnderstanding } from "./ProjectUnderstanding";
 import { WordSearch } from "./WordSearch";
@@ -540,23 +540,123 @@ function FinalCta() {
 
 function Footer() {
   return (
-    <footer className="l-foot">
-      <div className="l-wrap l-foot-in">
-        <span className="l-brand-name">
-          <span className="brand-mark">
-            <BrandMark />
-          </span>
-          VACHAN
-        </span>
-        <span className="ink-3">VACHAN · AI voice agent safety &amp; invariant auditor · synthetic calls only</span>
-        <nav className="l-foot-links" aria-label="Footer">
-          <button type="button" className="l-link" onClick={() => go("overview")}>
-            Console
-          </button>
-          <a className="l-link" href="/docs">
-            API reference
-          </a>
-        </nav>
+    <footer className="l-foot-wrap">
+      <div className="l-wrap cf-grid">
+        <Reveal className="cf-left">
+          <h2 className="cf-title">
+            Audit every voice call
+            <br />
+            <span className="soft">with mathematical certainty</span>
+          </h2>
+
+          <nav className="cf-guides" aria-label="Jump to landing section">
+            <span className="cf-guides-k">Sections</span>
+            {SECTIONS.map((s) => (
+              <button key={s.id} type="button" onClick={() => scrollToId(s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="cf-cols">
+            <ul>
+              <li>
+                <button type="button" onClick={() => go("overview")}>
+                  Overview
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => go("calls")}>
+                  Calls
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => go("live")}>
+                  Live call
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => go("inspect")}>
+                  Inspector
+                </button>
+              </li>
+            </ul>
+            <ul>
+              <li>
+                <button type="button" onClick={() => go("agents")}>
+                  Agent breakers
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => go("ledger")}>
+                  Audit ledger
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => go("policy")}>
+                  Policy YAML
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => go("benchmark")}>
+                  Benchmark
+                </button>
+              </li>
+              <li>
+                <a href="/docs">API docs</a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="cf-tiles">
+            <a className="cf-tile" href="/docs" aria-label="OpenAPI reference" title="OpenAPI reference (/docs)">
+              <IconFile size={15} />
+            </a>
+            <button type="button" className="cf-tile" onClick={() => go("ledger")} aria-label="Open audit ledger" title="Open audit ledger">
+              <IconChain size={15} />
+            </button>
+          </div>
+
+          <div className="cf-trust">
+            <span>Verified with</span>
+            <span className="cf-trust-pill">
+              <IconShield size={12} />
+              Zero-PII
+            </span>
+            <span>SHA-256 tamper-evident ledger</span>
+          </div>
+
+          <div className="cf-meta">
+            <p className="cf-brandline">
+              <span className="brand-mark">
+                <BrandMark size={14} />
+              </span>
+              <span>VACHAN · Autonomous AI Voice Agent Safety &amp; Invariant Verification</span>
+            </p>
+            <p>100,000 calls/day scale · Tier-1 rules + Bitmask FSM + Calibrated Tier-2 · Synthetic calls only</p>
+          </div>
+        </Reveal>
+
+        <Reveal className="cf-right" delay={1}>
+          <div className="cf-card">
+            <div className="cf-card-stage">
+              <PixelGraphic kind="footerCard" px={4} className="cf-card-art" />
+              <div className="cf-card-glass">
+                <p>
+                  <strong>VACHAN is an invariant-first</strong> safety engine designed to audit autonomous voice calls at scale.
+                </p>
+                <button type="button" className="l-btn l-btn-white cf-card-btn" onClick={() => go("overview")}>
+                  Open console
+                </button>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+
+      <div className="cf-grass">
+        <PixelGraphic kind="grassFringe" px={4} className="cf-grass-art" />
+        <p className="cf-grass-note">Built for deterministic compliance · VACHAN</p>
       </div>
     </footer>
   );
