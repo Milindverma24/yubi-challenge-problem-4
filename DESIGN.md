@@ -2,6 +2,8 @@
 
 AI Voice Agent Safety & Invariant Verification (Yubi Challenge — Problem 4)
 
+Live deployment: <https://yubi-challenge-problem-4.onrender.com> (Render, built from the repo `Dockerfile`).
+
 ## 1. PURPOSE
 
 VACHAN is an independent auditor for autonomous voice agents that
@@ -1232,7 +1234,7 @@ The console handles:
 38. INVARIANTS (PROPERTY-TESTED)
 ============================================================
 
-Tests live in `src/test/java/com/vachan/auditor/` and draw their cases from fixed seeds.
+Tests live in the top-level `tests/` folder (`tests/com/vachan/auditor/`, the test source directory in `pom.xml`) and draw their cases from fixed seeds.
 
 | # | Invariant | Test |
 |---|---|---|
@@ -1329,7 +1331,7 @@ make serve    Spring Boot on :8000 serves the committed build + the API
 Delivery:
 
 - The build output (`src/main/resources/static/dashboard.html` and the hashed files in `assets/`) is committed. After any change under `frontend/`, run `make ui` and commit that folder.
-- `make run`, `docker build` and `docker run` never invoke Node. `.dockerignore` excludes `frontend/`; the image builds the jar from `src/` (tests included), and the console arrives inside the jar.
+- `make run`, `docker build` and `docker run` never invoke Node. `.dockerignore` excludes `frontend/`; the image builds the jar from `src/` and runs the suite in `tests/`, and the console arrives inside the jar.
 - `GET /` returns the shell with `Cache-Control: no-cache`. Asset names are content-hashed, so a rebuild is picked up on the next load.
 - `/ui`, `/ui/`, `/dashboard` and `/dashboard.html` 308-redirect to `/`.
 

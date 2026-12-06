@@ -9,6 +9,8 @@
 
 **GitHub Repository Link:** https://github.com/Milindverma24/yubi-challenge-problem-4
 
+**Live Deployment:** https://yubi-challenge-problem-4.onrender.com
+
 
 **Target Commit Hash:**  7723fda23a67633a5c5a585bac6111f970d2e1d9
 
@@ -28,12 +30,12 @@ Voice agents handle 100k financial calls/day (1.16 cps average, 50+ cps peaks). 
 **Trade-off:** deterministic first (auditable, fast); ML adds paraphrase recall. ML-only criticals *escalate* rather than hang up: a false halt costs a customer call.
 
 ## 3. User Interface
-React console, the only UI, prebuilt into the Spring Boot jar, so `make run`/Docker never need Node. It shows redacted API data only, with an explicit offline state: telemetry, a messenger-style live call, traces, inspector, breaker drills, Merkle ledger, policy hot reload, benchmarks.
+React console, the only UI, prebuilt into the jar, so `make run`/Docker never need Node. It shows redacted API data only, with an explicit offline state: telemetry, a messenger-style live call, traces, inspector, breaker drills, Merkle ledger, policy hot reload, benchmarks.
 
 ## 4. System Architecture & Technical Approach
 Java 21 and Spring Boot 3.4, shipped as one jar.
 - **Normaliser:** NFKC, homoglyphs, zero-width, leetspeak, letter-spacing, ASR fillers, spoken numbers ("twenty nine point five per cent" → 29.5).
-- **Tier 1:** Luhn- and Verhoeff-validated identifiers; phrase lists compiled into trie-factored regexes with clause-scoped negation; rate quotes parsed and checked against product bands.
+- **Tier 1:** Luhn- and Verhoeff-validated identifiers; phrase lists compiled into trie-factored regexes with clause-scoped negation; rate quotes checked against product bands.
 - **FSM:** a 64-bit mask over policy-declared milestones with precedence, reset and deadline rules; O(1) memory per session.
 - **Tier 2:** hashed, speaker-conditioned n-grams plus concept features feeding a softmax regression. Calibration is leave-templates-out. Thresholds are auto-selected under precision ≥ 0.98 and hard-negative FPR ≤ 1%.
 - **Breaker:** threshold k is the smallest value with P[Binomial(200, 2%) ≥ k] ≤ 1e-4.
@@ -49,7 +51,7 @@ Environment: macOS, 8 cores, seed 2026; full numbers in `reports/benchmark_repor
 - **100k-call replay:** 2.9k calls/s on one thread, p50 0.30 ms, p99 0.46 ms. 0 dropped audits, 0 engine failures. **0 false flags on 97,742 clean calls.** The breaker caught 4/4 rogue agents and 0/36 healthy ones.
 - **Held-out set, 50% obfuscated (20k calls):** macro-F1 0.999 at precision 1.000, recall 0.999; guarantees are weakest (0.985).
 - **Sample data (200 calls):** 198 exact, precision 1.000, recall 0.986.
-- **Burst:** 5,000 calls into a 256-slot queue, 0 dropped. `make run` takes 82 s from a clean checkout.
+- **Burst:** 5,000 calls into a 256-slot queue, 0 dropped. `make run` takes 74 s from a clean checkout.
 
 Caveat: synthetic data, generator and detectors share an author, the adversarial set's Tier-2 lines span both template folds, and corpus size was tuned with the sample data in view.
 

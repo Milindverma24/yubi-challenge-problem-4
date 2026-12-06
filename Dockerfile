@@ -2,13 +2,18 @@
 # VACHAN auditor: Java 21 LTS + Spring Boot. The React console is prebuilt and
 # committed under src/main/resources/static, so the image never needs Node.
 
-# Stage 1: build the JAR, run the JUnit suite, and train the Tier-2 model once.
+# Base images are pinned by digest (multi-arch: linux/amd64 + arm64), so every
+# build uses the exact toolchain it was tested with: Maven 3.9.16 on Temurin JDK
+# 21.0.12 to build, Temurin JRE 21.0.13 on Alpine 3.24 to run.
+
+# Stage 1: build the JAR, run the JUnit suite (tests/), and train the Tier-2 model once.
 # The cache mount keeps downloaded Maven artifacts between builds, so a rebuild
 # (or a retry after a dropped download) does not fetch everything again.
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 WORKDIR /build
 COPY pom.xml ./
 COPY src ./src
+COPY tests ./tests
 COPY config ./config
 COPY data ./data
 RUN --mount=type=cache,target=/root/.m2 \
@@ -16,7 +21,7 @@ RUN --mount=type=cache,target=/root/.m2 \
  && java -jar target/vachan-auditor-0.1.0.jar train
 
 # Stage 2: minimal JRE runtime, non-root.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 WORKDIR /app
 RUN apk add --no-cache curl \
  && addgroup -S vachan && adduser -S vachan -G vachan

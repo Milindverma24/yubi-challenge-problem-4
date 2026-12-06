@@ -145,7 +145,7 @@ const REPO_MODULES = [
   { path: "…/auditor/engine/", role: "Verification & ledger core", detail: "Normalize, Tier-1 rules, Flow FSM, Tier-2 calibrated hash-LR, bounded blocking pipeline, binomial breaker & SHA-256 ledger." },
   { path: "…/auditor/simulator/", role: "Synthetic generator & 100k profiler", detail: "Generates obfuscated adversarial transcripts and drives the 100k-call day replay, 20k held-out attacks and a 5k-call burst." },
   { path: "…/auditor/api/ & resources/static/", role: "Spring Boot service + prebuilt console", detail: "REST + SSE endpoints (`/v1/*`) serving the self-contained Vite + React build; no Node at runtime." },
-  { path: "src/test/java/", role: "JUnit 5: invariants, concurrency, API & console", detail: "Seeded property tests for all 11 invariants (`I1-I11`), ReDoS bounds (<1s), backpressure with zero dropped audits, the API contract and console delivery." },
+  { path: "tests/", role: "JUnit 5: invariants, concurrency, API & console", detail: "Seeded property tests for all 11 invariants (`I1-I11`), ReDoS bounds (<1s), backpressure with zero dropped audits, the API contract and console delivery." },
 ];
 
 const INVARIANTS = [

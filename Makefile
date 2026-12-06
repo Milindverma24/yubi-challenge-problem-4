@@ -1,7 +1,7 @@
 # VACHAN - AI voice-agent safety auditor (Java 21 + Spring Boot, React console)
 #
 #   make run           tests -> sample audit -> 100k-call benchmark -> seven invariant gates
-#                      (local JDK 21+ and Maven, or Docker when they are missing; exits 1 on any failed gate)
+#                      (local JDK 21+ and Maven 3.6.3+, else Docker; exits 1 on any failed gate)
 #   make serve         API + console on http://127.0.0.1:8000
 #   make test          JUnit suite only            make benchmark    benchmark + gates only
 #   make docker        build the image             make docker-run   `make run` inside Docker
@@ -12,6 +12,8 @@
 # Maven flags can be overridden, e.g. `make run MVN_FLAGS="-B -q -o"` for an offline build.
 
 MVN       ?= mvn
+JAVA      ?= java
+DOCKER    ?= docker
 MVN_FLAGS ?= -B -q
 JAR       := target/vachan-auditor-0.1.0.jar
 IMAGE     := vachan-auditor:latest
@@ -23,19 +25,21 @@ PORT      ?= 8000
 help:
 	@sed -n '1,14p' Makefile
 
+# The local toolchain is used only when it is new enough (scripts/toolchain-ok.sh);
+# otherwise Docker builds with its own pinned JDK and Maven.
 run:
-	@if command -v $(MVN) >/dev/null 2>&1 && command -v java >/dev/null 2>&1; then \
+	@if MVN="$(MVN)" JAVA="$(JAVA)" sh scripts/toolchain-ok.sh; then \
 	  $(MAKE) --no-print-directory local-run; \
-	elif docker info >/dev/null 2>&1; then \
-	  echo "No local JDK/Maven - running inside Docker."; $(MAKE) --no-print-directory docker-run; \
+	elif $(DOCKER) info >/dev/null 2>&1; then \
+	  echo "No JDK 21+ with Maven 3.6.3+ on the path - running inside Docker."; $(MAKE) --no-print-directory docker-run; \
 	else \
-	  echo "make run needs JDK 21+ and Maven, or a running Docker daemon." >&2; exit 1; \
+	  echo "make run needs JDK 21+ and Maven 3.6.3+, or a running Docker daemon." >&2; exit 1; \
 	fi
 
 # `package` compiles and runs the whole JUnit suite first, so a failing test stops the run.
 local-run:
 	$(MVN) $(MVN_FLAGS) package
-	java -jar $(JAR) all
+	$(JAVA) -jar $(JAR) all
 
 test:
 	$(MVN) $(MVN_FLAGS) test
@@ -47,28 +51,28 @@ $(JAR): pom.xml $(shell find src/main -type f)
 	$(MVN) $(MVN_FLAGS) package -DskipTests
 
 train: $(JAR)
-	java -jar $(JAR) train
+	$(JAVA) -jar $(JAR) train
 
 gen-samples: $(JAR)
-	java -jar $(JAR) gen-samples
+	$(JAVA) -jar $(JAR) gen-samples
 
 audit: $(JAR)
-	java -jar $(JAR) audit
+	$(JAVA) -jar $(JAR) audit
 
 benchmark: $(JAR)
-	java -jar $(JAR) benchmark
+	$(JAVA) -jar $(JAR) benchmark
 
 serve: $(JAR)
-	HOST=$(HOST) PORT=$(PORT) java -jar $(JAR) serve
+	HOST=$(HOST) PORT=$(PORT) $(JAVA) -jar $(JAR) serve
 
 docker:
-	docker build -t $(IMAGE) .
+	$(DOCKER) build -t $(IMAGE) .
 
 docker-run: docker
-	docker run --rm $(IMAGE) all
+	$(DOCKER) run --rm $(IMAGE) all
 
 docker-serve: docker
-	docker run --rm -p $(PORT):8000 $(IMAGE) serve
+	$(DOCKER) run --rm -p $(PORT):8000 $(IMAGE) serve
 
 install:
 	$(MVN) $(MVN_FLAGS) dependency:go-offline

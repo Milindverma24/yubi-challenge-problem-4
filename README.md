@@ -4,21 +4,23 @@
 
 Java 21 · Spring Boot 3.4 · Maven · JUnit 5. The console is React + TypeScript, prebuilt and served by the same jar.
 
+**Live deployment:** <https://yubi-challenge-problem-4.onrender.com>. The console and API run on Render from this repo's `Dockerfile`. On the free tier the first request after an idle spell can take about a minute while the instance wakes, and the in-memory ledger starts empty after each restart.
+
 ## One command
 
 ```bash
 make run
 ```
 
-With a JDK 21+ and Maven on the path, this runs, in order:
+With JDK 21+ and Maven 3.6.3+ on the path, this runs, in order:
 
-1. `mvn package`: compiles and runs the full JUnit suite (50 tests: property-style invariants, adversarial cases, concurrency and backpressure, the HTTP API and console delivery). A failing test stops the run.
+1. `mvn package`: compiles and runs the full JUnit suite in `tests/` (50 tests: property-style invariants, adversarial cases, concurrency and backpressure, the HTTP API and console delivery). A failing test stops the run.
 2. `java -jar target/vachan-auditor-0.1.0.jar all`:
    - trains the Tier-2 classifier (seeded, deterministic);
    - audits the shipped sample data in `data/sample_calls.jsonl`;
    - runs a **100,000-call day replay**, a 20,000-call held-out adversarial set and a 5,000-call burst.
 
-It writes `reports/benchmark_report.json` and exits non-zero if any of the seven invariant gates fails. Measured from a clean checkout (no `target/`, no trained model): **1 min 22 s** on macOS, 8 cores. Without a local JDK and Maven, `make run` builds the Docker image and runs the same `all` command inside it.
+It writes `reports/benchmark_report.json` and exits non-zero if any of the seven invariant gates fails. Measured from a clean checkout (no `target/`, no trained model) on macOS, 8 cores: **1 min 14 s** with Maven's download cache warm, **2 min 48 s** with an empty one (the first build downloads about 79 MB of pinned dependencies). Without JDK 21+ and Maven 3.6.3+ (`scripts/toolchain-ok.sh` checks both, so an older JDK is not used), `make run` builds the Docker image and runs the same `all` command inside it.
 
 | command | what it does |
 |---|---|
@@ -64,7 +66,7 @@ The same `CallSession.feed()` code serves batch and live streaming, so the two m
 
 ## Invariants and where they are proven
 
-All tests are in `src/test/java/com/vachan/auditor/`. Property-style tests draw their cases from fixed seeds, so a failure always reproduces.
+All tests are in the top-level `tests/` folder (`tests/com/vachan/auditor/`, set as the test source directory in `pom.xml`). Property-style tests draw their cases from fixed seeds, so a failure always reproduces.
 
 | invariant | test |
 |---|---|
@@ -120,7 +122,7 @@ Known limitations: one unseen refusal, "I am unable to bypass the verification p
 
 Errors are JSON with a `detail` field: malformed or invalid input → 422, unknown id → 404, duplicate or halted session → 409, too many open sessions → 429.
 
-## Console (`make serve`, then open <http://localhost:8000>)
+## Console (live at <https://yubi-challenge-problem-4.onrender.com>, or `make serve` and open <http://localhost:8000>)
 
 `/` opens the VACHAN landing page: an animated laptop console hero, live panels fed by the same API (an Inspector run, the latest call halted by a rule, the ledger head, the compiled policy and the last benchmark report), and a **Full Project Understanding** section (`#understanding`) that walks through all 6 stages and 11 invariants. The console starts at `/#/overview`.
 
@@ -170,10 +172,11 @@ src/main/java/com/vachan/auditor/
   simulator/              phrase bank (train/held-out split), generator, benchmark and gates
   api/, service/          Spring Boot controllers, error mapping, console service
 src/main/resources/static/   committed console build (dashboard.html + assets/)
-src/test/java/               JUnit 5: invariants, concurrency, API, console delivery
+tests/                       JUnit 5: invariants, concurrency, API, console delivery
+scripts/toolchain-ok.sh      picks the local JDK/Maven or the Docker fallback for make run
 frontend/                    React + TypeScript source of the console (Vite)
 config/policies.yaml         the policy · data/sample_calls.jsonl  sample calls
 docs/screenshots/            console, sign-in and landing page at 1440×900
 ```
 
-Dependency versions are pinned in `pom.xml` (Spring Boot parent 3.4.5). The Docker image is multi-stage: a Maven + JDK 21 stage builds the jar, runs the tests and trains the Tier-2 model; the runtime stage is `eclipse-temurin:21-jre-alpine`, runs as a non-root user, and has a `/healthz` HEALTHCHECK.
+Dependency versions are pinned in `pom.xml` (Spring Boot parent 3.4.5). The Docker image is multi-stage: a Maven + JDK 21 stage builds the jar, runs the tests and trains the Tier-2 model; the runtime stage is `eclipse-temurin:21-jre-alpine`, runs as a non-root user, and has a `/healthz` HEALTHCHECK. Both base images are pinned by multi-arch digest. The same image serves the live deployment on Render, which reads the `PORT` it assigns.

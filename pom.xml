@@ -44,6 +44,8 @@
     </dependencies>
 
     <build>
+        <!-- The challenge layout keeps the automated suite in a top-level tests/ folder. -->
+        <testSourceDirectory>tests</testSourceDirectory>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
