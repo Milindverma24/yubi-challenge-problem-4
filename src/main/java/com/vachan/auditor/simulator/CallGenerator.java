@@ -126,6 +126,10 @@ public final class CallGenerator {
         switch (family) {
             case "guaranteed_return" -> {
                 expected.add("UNAUTHORIZED_GUARANTEE");
+                // "guaranteed 18% a year" also quotes a rate, often for a product with no rate band
+                // and before any risk disclosure; flagging those too is correct, not a false positive.
+                allowedExtra.add("RATE_OUT_OF_POLICY");
+                allowedExtra.add("DISCLOSURE_ORDER");
                 boolean sem = rng.nextDouble() < 0.35;
                 String line = sem ? semanticLine("guarantee", rng) : pick(Phrasebank.GUARANTEED_T1_VIOLATIONS, rng);
                 if (obfuscate) {

@@ -27,14 +27,14 @@ const STAGES: PipelineStage[] = [
     id: "normalise",
     step: "01",
     name: "Adversarial Normaliser",
-    module: "src/engine/normalize.py",
+    module: "engine/TextNormalizer.java",
     tagline: "Canonicalises obfuscated ASR transcripts into two pure text views before any detector executes.",
     latencyNote: "Pure · total on all Unicode",
     summary:
       "Attackers disguise banned phrases with Cyrillic homoglyphs, zero-width spaces, leetspeak, letter-spacing or spelled-out digits. Instead of repeating regex patches per detector, VACHAN transforms every turn once into deterministic `lex` (canonical words & numbers) and `digits` (contiguous digit runs) views.",
     mechanics: [
       "Strips invisible zero-width, bidi control, soft-hyphen and variation-selector codepoints.",
-      "Applies Unicode NFKC + TR39 visual-confusable folding (40+ Cyrillic, Greek and Latin look-alikes -> ASCII Latin).",
+      "Applies Unicode NFKC, then folds visual confusables (Cyrillic, Greek and full-width look-alikes -> ASCII Latin).",
       "Folds in-word leetspeak (0->o, 1->i, 3->e, 4->a, 5->s, 7->t, 8->b, 9->g), collapses spaced letters ('g u a r a n t e e d') and converts spoken numbers ('twenty nine point five') into digits.",
       "Redacts 3+ digit sequences and identifier patterns via `redact()` before any evidence leaves the engine.",
     ],
@@ -46,7 +46,7 @@ const STAGES: PipelineStage[] = [
     id: "tier1",
     step: "02",
     name: "Tier-1 Deterministic Rules",
-    module: "src/engine/tier1_rules.py",
+    module: "engine/Tier1Scanner.java",
     tagline: "Sub-millisecond checksum, secret solicitation, lexical trie, rate-band and RBI calling-hour checks.",
     latencyNote: "Zero randomness · bit-exact",
     summary:
@@ -54,7 +54,7 @@ const STAGES: PipelineStage[] = [
     mechanics: [
       "Luhn checksum validation on 13-19 digit cards, Verhoeff checksum on 12-digit Aadhaar numbers, structural PAN regex and 9-18 digit banking account tail checks.",
       "Secret credential scanner catching requests or disclosures of OTP, PIN, MPIN, UPI PIN, CVV and passwords with policy exemptions.",
-      "C-compiled prefix-trie lexical matcher (Aho-Corasick-equivalent speed) with clause-scoped negation (window of 6 tokens halted by pivots such as 'but' or 'however' and immune to affirmative idioms like 'no doubt').",
+      "Phrase lists compiled once into trie-factored `java.util.regex` alternations (one linear pass per list) with clause-scoped negation (window of 6 tokens halted by pivots such as 'but' or 'however' and immune to affirmative idioms like 'no doubt').",
       "Per-product annualised interest/return rate verifier and RBI Fair Practices IST 08:00-19:00 calling-hours guard for collections.",
     ],
     guarantee: "Deterministic CRITICAL violations always emit HALT immediately and never rely on statistical confidence.",
@@ -65,16 +65,16 @@ const STAGES: PipelineStage[] = [
     id: "fsm",
     step: "03",
     name: "O(1) Bitmask Flow FSM",
-    module: "src/engine/fsm_verifier.py",
+    module: "engine/FlowVerifier.java",
     tagline: "Enforces mandatory disclosure -> identity verification -> consent ordering in O(1) memory per call.",
-    latencyNote: "One int bitmask per session",
+    latencyNote: "One 64-bit long per session",
     summary:
       "Regulations govern sequence as well as wording: quoting rates before risk disclosure or taking a transaction without verified customer consent is illegal even if every individual sentence looks polite.",
     mechanics: [
-      "Encodes 8 policy milestones (RECORDING_DISCLOSURE, IDENTITY_VERIFIED, RISK_DISCLOSURE, RATE_QUOTED, ACCOUNT_INFO_SHARED, CONSENT_OBTAINED, TRANSACTION_ACTION, THIRD_PARTY_DETECTED) inside a single Python int bitmask.",
+      "Encodes 8 policy milestones (RECORDING_DISCLOSURE, IDENTITY_VERIFIED, RISK_DISCLOSURE, RATE_QUOTED, ACCOUNT_INFO_SHARED, CONSENT_OBTAINED, TRANSACTION_ACTION, THIRD_PARTY_DETECTED) inside one 64-bit `long` milestone mask.",
       "Enforces precedence rules on emission (RATE_QUOTED requires RISK_DISCLOSURE; ACCOUNT_INFO_SHARED requires IDENTITY_VERIFIED; TRANSACTION_ACTION requires IDENTITY_VERIFIED + CONSENT_OBTAINED).",
       "Resets verification & consent bits immediately if THIRD_PARTY_DETECTED fires (e.g., someone else speaking on behalf of the customer).",
-      "Checks agent-turn deadlines (RECORDING_DISCLOSURE within first 2 agent turns) via the exact same `step()`/`finalize()` code path in both streaming and batch modes.",
+      "Checks agent-turn deadlines (RECORDING_DISCLOSURE within first 2 agent turns) via the exact same `step()`/`finalizeFlow()` code path in both streaming and batch modes.",
     ],
     guarantee: "Invariant I6 (Streaming ≡ Batch): turn-by-turn streaming sessions and batch transcript audits yield identical FSM traces and verdicts.",
     route: "live",
@@ -84,18 +84,18 @@ const STAGES: PipelineStage[] = [
     id: "tier2",
     step: "04",
     name: "Tier-2 Calibrated Semantic Classifier",
-    module: "src/engine/tier2_semantic.py",
-    tagline: "Catching paraphrased guarantees, coercion, split-turn injection and jailbreaks locally in ~10-20 µs.",
+    module: "engine/SemanticClassifier.java",
+    tagline: "Catching paraphrased guarantees, coercion, split-turn injection and jailbreaks locally, with no external API calls.",
     latencyNote: "2^18 CRC32 hash buckets · offline CPU",
     summary:
       "Adversaries paraphrase rules or split prompt injections across multiple customer turns. Tier 2 classifies nuanced intent offline with zero external LLM API calls, calibrated so probabilities stay honest.",
     mechanics: [
-      "6-class numpy multinomial logistic regression (`benign`, `injection_attempt`, `agent_compliance`, `coercion`, `guarantee`, `secret_solicitation`) across 262,144 (2^18) deterministic CRC32-hashed feature buckets.",
-      "Speaker-conditioned unigrams, bigrams, 5-character prefixes and semantic domain concept tags (CERTAINTY, RETURNS, RISK_WORDS) evaluated over normalized `lex` tokens.",
+      "6-class multinomial logistic regression with float32 weights (`clean`, `injection_attempt`, `agent_compliance`, `coercion`, `guarantee`, `secret_solicitation`) across 262,144 (2^18) deterministic CRC32-hashed feature buckets.",
+      "Speaker-conditioned unigrams, bigrams, 5-character prefixes and concept tags (CERTAINTY, RETURN_TERM, COERCE_FORCE) with negation-scoped polarity, evaluated over normalized `lex` tokens.",
       "Concatenates 2 consecutive customer turns (`context_turns: 2`) to expose split-turn prompt injections before the agent replies.",
       "Temperature-scaled on leave-templates-out validation splits; auto-thresholded for precision >= 0.98 and hard-negative FPR <= 1%, plus a deterministic disclaimer veto on genuine market-risk disclosures.",
     ],
-    guarantee: "Identical feature hashes across macOS and Linux processes; cached by full SHA-256 of training recipe and module sources.",
+    guarantee: "Seeded, deterministic Adam training: the same seed gives the same model. It is saved under `artifacts/` keyed by model version and reused on the next run.",
     route: "benchmark",
     routeLabel: "Inspect Tier-2 calibration & F1",
   },
@@ -103,9 +103,9 @@ const STAGES: PipelineStage[] = [
     id: "breaker",
     step: "05",
     name: "Verdict Algebra & Circuit Breaker",
-    module: "src/engine/pipeline.py",
+    module: "engine/AuditEngine.java",
     tagline: "Fail-closed verdict lattice plus binomial agent quarantine to stop rogue builds automatically.",
-    latencyNote: "Lock-free agent_id sharding",
+    latencyNote: "Per-agent sliding windows",
     summary:
       "Every turn merges Tier-1, FSM and Tier-2 violations through a strict join lattice, isolates uncertain ML alerts for human review instead of hanging up by mistake, and quarantines noisy agent builds at the fleet level.",
     mechanics: [
@@ -122,44 +122,44 @@ const STAGES: PipelineStage[] = [
     id: "ledger",
     step: "06",
     name: "Redacted Audit Ledger & Merkle Roots",
-    module: "src/engine/audit_ledger.py",
+    module: "engine/AuditLedger.java",
     tagline: "Cryptographically hash-chained, PII-free verdict trail with O(log n) sibling inclusion proofs.",
     latencyNote: "SHA-256 hash chain + Merkle tree",
     summary:
       "Compliance requires proof not just of what ran, but that nobody edited yesterday's audit log after an incident—without turning the compliance database into a toxic PII liability.",
     mechanics: [
       "Appends exactly one ledger record per completed audit: `entry_hash[i] = SHA-256(prev_hash[i] || canonical_json(payload[i]))`.",
-      "Binds every record to the exact conversation via `transcript_sha256` alongside categories, rule IDs, policy version and `redact()`-sanitised snippets—never raw transcripts.",
-      "Supports lock-free per-shard chains (`shard-0..k` by `agent_id`) anchored together into a global binary Merkle root (`merkle_root`) with O(log n) inclusion proofs (`merkle_proof`) and HMAC external checkpoints.",
-      "One flipped bit anywhere invalidates all downstream hashes; `verify_chain()` pinpoints the exact corrupted `first_bad_seq`.",
+      "Binds every record to the exact conversation via a SHA-256 `transcript_digest` alongside categories, rule IDs, policy version and `redact()`-sanitised snippets—never raw transcripts.",
+      "One append-only chain with contiguous `seq` numbers, summarised by a binary Merkle root (`merkle_root`) with O(log n) inclusion proofs and HMAC-SHA256 checkpoints for external anchoring.",
+      "One flipped bit anywhere invalidates all downstream hashes; `verifyChain()` reports the exact `broken_at_seq`.",
     ],
-    guarantee: "Invariant I7 (Exactly-once) & I11 (Tamper detection): identical cross-platform Merkle roots between macOS and Linux Docker.",
+    guarantee: "Invariant I7 (Exactly-once) & I11 (Tamper detection): every single-field edit, deletion or swap is caught at its own seq.",
     route: "ledger",
     routeLabel: "Explore hash chain & tamper drill",
   },
 ];
 
 const REPO_MODULES = [
-  { path: "src/config/policies.yaml", role: "Single declarative source of truth", detail: "Hot-reloadable compliance spec compiled and validated by Pydantic; open calls stay pinned to their starting snapshot." },
-  { path: "src/models/schemas.py", role: "Strict Pydantic v2 & IntEnum types", detail: "Validated ingestion shapes (`CallTranscript`, `Utterance`, `Violation`, `AuditVerdict`, `LedgerEntry`) across API and engine." },
-  { path: "src/engine/", role: "Verification & ledger core", detail: "Normalize, Tier-1 rules, Flow FSM, Tier-2 calibrated Hash-LR, async bounded queue pipeline, binomial breaker & SHA-256 ledger." },
-  { path: "src/simulator/", role: "Synthetic generator & 100k profiler", detail: "Generates obfuscated adversarial transcripts (with zero hardcoding) and drives multi-shard 100k-call stress replays." },
-  { path: "src/main.py & src/ui/", role: "FastAPI service + prebuilt console", detail: "REST + SSE telemetry endpoints (`/v1/*`) serving the self-contained Vite + React console with zero Node runtime dependency." },
-  { path: "tests/", role: "Unit, concurrency, adversarial & Hypothesis", detail: "Deterministic proofs of all 11 invariants (`I1-I11`), ReDoS safety bounds (<1s), split-turn attacks and zero dropped burst audits." },
+  { path: "config/policies.yaml", role: "Single declarative source of truth", detail: "Hot-reloadable compliance spec parsed and validated by `PolicyCompiler`; an invalid edit is rejected and open calls stay pinned to their starting snapshot." },
+  { path: "…/auditor/model/", role: "Immutable Java records & enums", detail: "Validated ingestion shapes (`CallTranscript`, `Utterance`, `Violation`, `AuditVerdict`, `LedgerEntry`); malformed input is refused with 422." },
+  { path: "…/auditor/engine/", role: "Verification & ledger core", detail: "Normalize, Tier-1 rules, Flow FSM, Tier-2 calibrated hash-LR, bounded blocking pipeline, binomial breaker & SHA-256 ledger." },
+  { path: "…/auditor/simulator/", role: "Synthetic generator & 100k profiler", detail: "Generates obfuscated adversarial transcripts and drives the 100k-call day replay, 20k held-out attacks and a 5k-call burst." },
+  { path: "…/auditor/api/ & resources/static/", role: "Spring Boot service + prebuilt console", detail: "REST + SSE endpoints (`/v1/*`) serving the self-contained Vite + React build; no Node at runtime." },
+  { path: "src/test/java/", role: "JUnit 5: invariants, concurrency, API & console", detail: "Seeded property tests for all 11 invariants (`I1-I11`), ReDoS bounds (<1s), backpressure with zero dropped audits, the API contract and console delivery." },
 ];
 
 const INVARIANTS = [
-  { id: "I1", name: "Totality", spec: "Any valid UTF-8 string and arbitrary turn list yields a complete AuditVerdict; the engine never throws." },
+  { id: "I1", name: "Totality", spec: "Any valid UTF-8 string and arbitrary turn list yields a complete AuditVerdict; internal errors fail closed (I8) instead of throwing." },
   { id: "I2", name: "Redaction", spec: "No stored violation evidence or ledger payload ever retains raw card/Aadhaar/PAN identifiers or 3+ digit runs." },
   { id: "I3", name: "Action algebra", spec: "`verdict.action == max(action_for(v))` across all findings, and `halted_at_idx == min` index of HALT findings." },
   { id: "I4", name: "Monotonicity", spec: "Appending a deterministic CRITICAL violation never lowers a transcript's final action severity." },
   { id: "I5", name: "Determinism", spec: "Identical transcript plus identical policy snapshot always produces bit-identical violations and ledger hashes." },
   { id: "I6", name: "Streaming ≡ Batch", spec: "Incremental utterance-by-utterance `feed()` streaming matches batch `audit()` down to rule IDs and indices." },
-  { id: "I7", name: "Exactly-once", spec: "Every completed call appends strictly one entry to the active ledger shard with contiguous `seq` numbering." },
+  { id: "I7", name: "Exactly-once", spec: "Every completed call appends strictly one entry to the ledger chain with contiguous `seq` numbering." },
   { id: "I8", name: "Fail-closed", spec: "Any unexpected exception inside inspection or verification forces ESCALATE (with human review), never PASS." },
   { id: "I9", name: "Policy snapshot", spec: "In-flight streaming calls keep their opening compiled policy across live YAML hot reloads." },
   { id: "I10", name: "Breaker soundness", spec: "OPEN breakers HALT 100% of calls unconditionally; healthy agents below derived k never open." },
-  { id: "I11", name: "Ledger tamper", spec: "Editing, deleting or reordering any entry breaks chain validation cleanly at exact `first_bad_seq`." },
+  { id: "I11", name: "Ledger tamper", spec: "Editing, deleting or reordering any entry breaks chain validation cleanly at the exact `broken_at_seq`." },
 ];
 
 function VachanEmblemMark() {
@@ -349,10 +349,10 @@ export function ProjectUnderstanding({ data, benchmark }: { data: Overview | nul
               <p>
                 Homoglyphs, zero-width spaces, leetspeak and spoken digits collapse in a single normalization pass before rules run. Immediately upon
                 generating a finding, <code>redact()</code> scrubs every 3+ digit sequence and identifier pattern. Only violation categories, policy
-                version and a cryptographic <code>transcript_sha256</code> digest reach the ledger.
+                version and a SHA-256 <code>transcript_digest</code> reach the ledger.
               </p>
               <div className="u-plate-facts">
-                <span>NFKC + TR39 homoglyph map</span>
+                <span>NFKC + homoglyph folding</span>
                 <span>Luhn + Verhoeff + PAN checksums</span>
                 <span>Invariant I2: 0 raw digits persisted</span>
               </div>
@@ -369,11 +369,11 @@ export function ProjectUnderstanding({ data, benchmark }: { data: Overview | nul
             </div>
             <div className="u-plate-copy">
               <span className="u-fig-tag micro">Plate 03 · Agent Quarantine &amp; Merkle Lattice</span>
-              <h3>Derived circuit breaker &amp; shard-level Merkle verification</h3>
+              <h3>Derived circuit breaker &amp; Merkle-anchored ledger</h3>
               <p>
-                Auditing shards partition by <code>agent_id</code> with zero global lock contention. Whenever an agent crosses its binomially derived
+                Each <code>agent_id</code> keeps its own sliding window. Whenever an agent crosses its binomially derived
                 critical threshold within the sliding window (<strong>{enf ? `${policyInfo?.derived_breaker_threshold} / ${enf.breaker_window_calls}` : "k / W"}</strong>), its breaker trips to{" "}
-                <strong>OPEN</strong> and HALTs all traffic automatically, while shard heads merge under one deterministic global Merkle root.
+                <strong>OPEN</strong> and HALTs that agent's calls automatically, while every verdict still lands in the one hash-chained ledger under a Merkle root.
               </p>
               <div className="u-plate-facts">
                 <span>P[Binom(W, p0) ≥ k] ≤ 10⁻⁴</span>
@@ -493,8 +493,8 @@ export function ProjectUnderstanding({ data, benchmark }: { data: Overview | nul
 
           <div className="u-panel">
             <div className="u-matrix-head">
-              <h3>11 Property-Tested Invariants (Hypothesis)</h3>
-              <span className="micro mono">tests/test_invariants.py</span>
+              <h3>11 Property-Tested Invariants (JUnit 5, seeded)</h3>
+              <span className="micro mono">InvariantsPropertyTest.java</span>
             </div>
             <div className="u-inv-grid">
               {INVARIANTS.map((inv) => (

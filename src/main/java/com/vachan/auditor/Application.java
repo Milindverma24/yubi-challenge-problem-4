@@ -24,14 +24,22 @@ public class Application {
         String cmd = args.length > 0 ? args[0].trim().toLowerCase() : "serve";
         switch (cmd) {
             case "train" -> runTrain();
-            case "benchmark" -> runBenchmark();
+            case "benchmark" -> System.exit(gatesExitCode(runBenchmark()));
             case "audit" -> runAuditSamples();
             case "gen-samples" -> runGenSamples();
             case "all" -> {
+                // The reviewer path: train, audit the sample file, run the full benchmark,
+                // then exit non-zero if any invariant gate fails. It does not start a server.
+                long t0 = System.nanoTime();
+                banner("STEP 1/3 - train the Tier-2 classifier (deterministic)");
                 runTrain();
-                runBenchmark();
+                banner("STEP 2/3 - audit the sample evaluation data");
                 runAuditSamples();
-                SpringApplication.run(Application.class, args);
+                banner("STEP 3/3 - day replay + held-out adversarial benchmark");
+                Map<String, Object> report = runBenchmark();
+                int rc = gatesExitCode(report);
+                System.out.printf("%nReport: reports/benchmark_report.json - total %.1fs%n", (System.nanoTime() - t0) / 1e9);
+                System.exit(rc);
             }
             case "serve" -> SpringApplication.run(Application.class, args);
             default -> {
@@ -43,6 +51,19 @@ public class Application {
                 }
             }
         }
+    }
+
+    private static void banner(String title) {
+        String rule = "=".repeat(78);
+        System.out.println(rule + "\n " + title + "\n" + rule);
+    }
+
+    /** Prints the seven invariant gates and returns the process exit code (0 only when all pass). */
+    static int gatesExitCode(Map<String, Object> report) {
+        Map<String, Boolean> gates = BenchmarkRunner.gates(report);
+        System.out.println("Invariant gates:");
+        gates.forEach((name, ok) -> System.out.println("  [" + (ok ? "PASS" : "FAIL") + "] " + name));
+        return gates.values().stream().allMatch(Boolean::booleanValue) ? 0 : 1;
     }
 
     private static void runTrain() {
@@ -61,20 +82,42 @@ public class Application {
                 + " saved=" + target);
     }
 
-    private static void runBenchmark() throws Exception {
+    /** Defaults match the documented run: 100,000 replay calls, 20,000 adversarial, a 5,000-call burst, seed 2026. */
+    private static Map<String, Object> runBenchmark() throws Exception {
         Path policyPath = Path.of(envOrDefault("VACHAN_POLICY_PATH", "config/policies.yaml"));
         Path artDir = Path.of(envOrDefault("VACHAN_ARTIFACT_DIR", "artifacts"));
         Path samplePath = Path.of(envOrDefault("VACHAN_SAMPLE_CALLS_PATH", "data/sample_calls.jsonl"));
+        int replay = Integer.parseInt(envOrDefault("VACHAN_REPLAY_CALLS", "100000"));
+        int adversarial = Integer.parseInt(envOrDefault("VACHAN_EVAL_CALLS", "20000"));
+        int burst = Integer.parseInt(envOrDefault("VACHAN_BURST_CALLS", "5000"));
+        int seed = Integer.parseInt(envOrDefault("VACHAN_SEED", "2026"));
         PolicyStore store = new PolicyStore(policyPath);
         SemanticClassifier sem = Tier2Trainer.loadOrTrain(artDir);
 
-        Map<String, Object> report = BenchmarkRunner.runFull(store, sem, samplePath, 2_000, 600, 1_000, 7, null);
-        Path outPath = Path.of("reports/benchmark_report.json");
-        Files.createDirectories(outPath.getParent());
+        Map<String, Object> report = BenchmarkRunner.runFull(store, sem, samplePath, replay, adversarial, burst, seed, null);
+        Path outPath = Path.of(envOrDefault("VACHAN_REPORT_PATH", "reports/benchmark_report.json"));
+        if (outPath.getParent() != null) {
+            Files.createDirectories(outPath.getParent());
+        }
         ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-        String json = mapper.writeValueAsString(report);
-        Files.writeString(outPath, json);
-        System.out.println(json);
+        Files.writeString(outPath, mapper.writeValueAsString(report) + "\n");
+        printSummary(report);
+        return report;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void printSummary(Map<String, Object> r) {
+        Map<String, Object> day = (Map<String, Object>) r.get("day_replay");
+        Map<String, Object> adv = (Map<String, Object>) r.get("heldout_adversarial");
+        Map<String, Object> lat = (Map<String, Object>) day.get("latency_us_per_call");
+        Map<String, Object> burst = (Map<String, Object>) r.get("burst");
+        System.out.printf("Day replay        %,d calls - %.1f calls/s - p50 %s us, p99 %s us - macro-F1 %s%n",
+                ((Number) day.get("calls")).intValue(), ((Number) day.get("throughput_calls_per_s")).doubleValue(),
+                lat.get("p50"), lat.get("p99"), day.get("macro_f1"));
+        System.out.printf("Held-out attacks  %,d calls - macro-F1 %s - precision %s - recall %s%n",
+                ((Number) adv.get("calls")).intValue(), adv.get("macro_f1"), adv.get("micro_precision"), adv.get("micro_recall"));
+        System.out.printf("Burst             %s calls through a %s-slot queue - %s dropped - max depth %s%n",
+                burst.get("burst_calls"), burst.get("queue_capacity"), burst.get("dropped"), burst.get("max_queue_depth"));
     }
 
     private static void runAuditSamples() throws Exception {

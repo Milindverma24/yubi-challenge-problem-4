@@ -158,7 +158,7 @@ public class AuditorService {
                 Map<String, Object> loaded = new com.fasterxml.jackson.databind.ObjectMapper()
                         .readValue(cachedReport.toFile(), Map.class);
                 this.benchmarkReport = loaded;
-                this.benchmarkReportSource = "reports/benchmark_report.json";
+                this.benchmarkReportSource = "disk"; // the console labels this "Last make run report"
                 this.benchmarkPhase = "completed";
             } catch (Exception ignored) {
             }
@@ -1223,7 +1223,7 @@ public class AuditorService {
                             }
                     );
                     benchmarkReport = rep;
-                    benchmarkReportSource = "live_run";
+                    benchmarkReportSource = "live";
                     benchmarkPhase = "completed";
                 } catch (Exception ex) {
                     benchmarkError = ex.getMessage();

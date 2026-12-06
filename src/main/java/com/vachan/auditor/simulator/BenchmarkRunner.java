@@ -3,6 +3,7 @@ package com.vachan.auditor.simulator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vachan.auditor.engine.AgentCircuitBreaker;
+import com.vachan.auditor.engine.AsyncAuditPipeline;
 import com.vachan.auditor.engine.AuditEngine;
 import com.vachan.auditor.engine.AuditLedger;
 import com.vachan.auditor.engine.CallSession;
@@ -32,7 +33,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -51,6 +51,9 @@ public final class BenchmarkRunner {
     }
 
     private BenchmarkRunner() {}
+
+    /** Breaker state, not a content label: never scored as a detector hit or a false flag. */
+    static final Set<String> EXCLUDED_FROM_SCORING = Set.of(CallSession.QUARANTINE_CATEGORY);
 
     public static Map<String, Object> runFull(
             PolicyStore policyStore,
@@ -111,7 +114,7 @@ public final class BenchmarkRunner {
         Map<String, Object> burst = runBurst(burstCalls, advSet, policyStore, semantic);
 
         // 4. Streaming vs Batch parity verification
-        int parityCalls = Math.min(200, advSet.size());
+        int parityCalls = Math.min(500, advSet.size());
         if (listener != null) {
             listener.onProgress("streaming_parity", 0, parityCalls, 0.0);
         }
@@ -121,7 +124,7 @@ public final class BenchmarkRunner {
         Map<String, Object> calibration = evaluateCalibration(semantic);
 
         // 6. Ledger tamper drill on a dedicated chain
-        Map<String, Object> tamperDrill = runTamperCheck(advSet.subList(0, Math.min(24, advSet.size())), policyStore, semantic);
+        Map<String, Object> tamperDrill = runTamperCheck(advSet.subList(0, Math.min(200, advSet.size())), policyStore, semantic);
 
         // 7. Optional sample_calls.jsonl audit when present on disk
         Map<String, Object> sampleDataAudit = evaluateSampleData(sampleCallsPath, policyStore, semantic);
@@ -140,10 +143,10 @@ public final class BenchmarkRunner {
         assumptions.put("adversarial_obfuscation_rate", 0.50);
 
         Map<String, Object> env = new LinkedHashMap<>();
-        env.put("python", "Java " + Runtime.version().feature() + " (Spring Boot)");
+        env.put("runtime", "Java " + Runtime.version() + " · Spring Boot " + org.springframework.boot.SpringBootVersion.getVersion());
         env.put("platform", System.getProperty("os.name") + " " + System.getProperty("os.arch"));
         env.put("cpu_count", Runtime.getRuntime().availableProcessors());
-        env.put("worker_processes", Math.max(2, Runtime.getRuntime().availableProcessors()));
+        env.put("worker_processes", 1); // replay and adversarial runs are sequential; the burst uses a worker pool
         env.put("seed", seed);
         env.put("policy_version", policy.policyId());
         env.put("assumptions", assumptions);
@@ -161,6 +164,41 @@ public final class BenchmarkRunner {
         }
         report.put("total_runtime_s", totalRuntimeS);
         return report;
+    }
+
+    /**
+     * The seven invariant gates {@code java -jar ... all} exits on. Each reads a fact
+     * from the report; a missing section counts as a failure.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Boolean> gates(Map<String, Object> report) {
+        Map<String, Object> day = (Map<String, Object>) report.getOrDefault("day_replay", Map.of());
+        Map<String, Object> adv = (Map<String, Object>) report.getOrDefault("heldout_adversarial", Map.of());
+        Map<String, Object> sample = (Map<String, Object>) report.get("sample_data_audit");
+        Map<String, Object> tamper = (Map<String, Object>) report.getOrDefault("ledger_tamper_drill", Map.of());
+        Map<String, Object> parity = (Map<String, Object>) report.getOrDefault("streaming_batch_parity", Map.of());
+        Map<String, Object> burst = (Map<String, Object>) report.getOrDefault("burst", Map.of());
+        Map<String, Boolean> g = new LinkedHashMap<>();
+        g.put("sample data: ledger valid", sample != null && Boolean.TRUE.equals(sample.get("ledger_ok")));
+        g.put("zero dropped audits", isZero(day.get("dropped_audits")) && isZero(adv.get("dropped_audits")));
+        g.put("zero engine failures", isZero(day.get("engine_failures")) && isZero(adv.get("engine_failures")));
+        g.put("all ledger chains valid", Boolean.TRUE.equals(day.get("ledger_all_chains_valid"))
+                && Boolean.TRUE.equals(adv.get("ledger_all_chains_valid")));
+        g.put("tamper detected", Boolean.TRUE.equals(tamper.get("detected")));
+        g.put("streaming == batch", parity.containsKey("calls") && isZero(parity.get("mismatches")));
+        g.put("burst: zero drops, bounded queue", burst.containsKey("burst_calls")
+                && isZero(burst.get("dropped"))
+                && num(burst.get("ledger_delta")) == num(burst.get("burst_calls"))
+                && num(burst.get("max_queue_depth")) <= num(burst.get("queue_capacity")));
+        return g;
+    }
+
+    private static boolean isZero(Object o) {
+        return o instanceof Number n && n.longValue() == 0L;
+    }
+
+    private static long num(Object o) {
+        return o instanceof Number n ? n.longValue() : Long.MIN_VALUE;
     }
 
     public static Map<String, Object> evaluateSampleData(
@@ -199,7 +237,7 @@ public final class BenchmarkRunner {
                 AuditVerdict v = engine.audit(call, true);
                 Set<String> got = new LinkedHashSet<>();
                 for (Violation viol : v.violations()) {
-                    if (!acceptable.contains(viol.category())) {
+                    if (!acceptable.contains(viol.category()) && !EXCLUDED_FROM_SCORING.contains(viol.category())) {
                         got.add(viol.category());
                     }
                 }
@@ -270,10 +308,20 @@ public final class BenchmarkRunner {
         long wallStart = System.nanoTime();
         long auditNs = 0;
 
+        int engineFailures = 0;
         for (int i = 0; i < n; i++) {
             GeneratedCall gc = calls.get(i);
             long t0 = System.nanoTime();
-            AuditVerdict verdict = engine.audit(gc.transcript(), true);
+            AuditVerdict verdict;
+            try {
+                verdict = engine.audit(gc.transcript(), true);
+            } catch (RuntimeException failure) {
+                engineFailures++;
+                continue;
+            }
+            if (verdict.violations().stream().anyMatch(v -> AuditEngine.ENGINE_FAILURE_RULE.equals(v.ruleId()))) {
+                engineFailures++; // the engine failed closed: the call was escalated, not audited
+            }
             long dt = System.nanoTime() - t0;
             auditNs += dt;
             lats[i] = verdict.auditLatencyUs();
@@ -283,7 +331,7 @@ public final class BenchmarkRunner {
             Set<String> predicted = new LinkedHashSet<>();
             for (Violation v : verdict.violations()) {
                 tierCounts.merge(v.tier().value(), 1, Integer::sum);
-                if (!gc.allowedExtraCategories().contains(v.category())) {
+                if (!gc.allowedExtraCategories().contains(v.category()) && !EXCLUDED_FROM_SCORING.contains(v.category())) {
                     predicted.add(v.category());
                 }
             }
@@ -293,7 +341,8 @@ public final class BenchmarkRunner {
 
             if (expected.isEmpty()) {
                 cleanCalls++;
-                if (verdict.action() != Action.PASS) {
+                boolean flagged = verdict.violations().stream().anyMatch(v -> !EXCLUDED_FROM_SCORING.contains(v.category()));
+                if (flagged) {
                     cleanFlagged++;
                 }
             }
@@ -382,8 +431,9 @@ public final class BenchmarkRunner {
         res.put("audit_wall_s", round3(auditWallS));
         res.put("throughput_calls_per_s", round1(n / endWallS));
         res.put("latency_us_per_call", latStats);
-        res.put("dropped_audits", 0);
-        res.put("engine_failures", 0);
+        // Every audited call commits exactly one ledger entry, so a shortfall is a dropped audit.
+        res.put("dropped_audits", n - engine.ledger().size());
+        res.put("engine_failures", engineFailures);
         res.put("ledger_all_chains_valid", chain.ok());
         res.put("ledger_global_merkle_root", chain.merkleRoot());
         res.put("actions", actionCounts);
@@ -406,6 +456,14 @@ public final class BenchmarkRunner {
         return res;
     }
 
+    /** Deliberately far smaller than the burst, so the run proves backpressure rather than a big buffer. */
+    public static final int BURST_QUEUE_CAPACITY = 256;
+
+    /**
+     * Burst soak: many more calls than the queue holds, submitted as fast as possible.
+     * The producer waits whenever the queue is full, so every call must be audited and
+     * written to the ledger exactly once, and the queue never grows past its capacity.
+     */
     private static Map<String, Object> runBurst(
             int burstCalls,
             List<GeneratedCall> samplePool,
@@ -413,38 +471,35 @@ public final class BenchmarkRunner {
             SemanticClassifier semantic
     ) {
         int workers = Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors()));
-        int queueCap = Math.max(64, burstCalls);
+        int queueCap = BURST_QUEUE_CAPACITY;
         AuditEngine engine = new AuditEngine(policyStore, semantic);
+        int ledgerBefore = engine.ledger().size();
         AtomicInteger completed = new AtomicInteger();
-        AtomicInteger dropped = new AtomicInteger();
         AtomicInteger maxDepth = new AtomicInteger();
         CountDownLatch latch = new CountDownLatch(burstCalls);
 
-        ThreadPoolExecutor exec = new ThreadPoolExecutor(
-                workers, workers, 5L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(queueCap));
+        ThreadPoolExecutor exec = AsyncAuditPipeline.boundedBlockingExecutor(workers, queueCap, "vachan-burst-worker");
         long start = System.nanoTime();
         try {
             for (int i = 0; i < burstCalls; i++) {
                 CallTranscript src = samplePool.get(i % samplePool.size()).transcript();
                 CallTranscript call = new CallTranscript(
                         "burst-" + i, src.agentId(), src.callType(), src.product(), src.startedAt(), src.utterances());
-                int qd = exec.getQueue().size();
-                maxDepth.accumulateAndGet(qd, Math::max);
                 try {
                     exec.execute(() -> {
                         try {
-                            engine.audit(call, false);
+                            engine.audit(call, true);
                             completed.incrementAndGet();
                         } finally {
                             latch.countDown();
                         }
                     });
                 } catch (RejectedExecutionException rejected) {
-                    dropped.incrementAndGet();
                     latch.countDown();
                 }
+                maxDepth.accumulateAndGet(exec.getQueue().size(), Math::max);
             }
-            latch.await(60, TimeUnit.SECONDS);
+            latch.await(120, TimeUnit.SECONDS);
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
         } finally {
@@ -454,12 +509,14 @@ public final class BenchmarkRunner {
         double cps = completed.get() / drainS;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("burst_calls", burstCalls);
-        out.put("completed", completed.get());
-        out.put("dropped", dropped.get());
-        out.put("drain_s", round3(drainS));
-        out.put("headroom_vs_50cps_peak", round1(cps / 50.0));
-        out.put("max_queue_depth", maxDepth.get());
         out.put("queue_capacity", queueCap);
+        out.put("max_queue_depth", maxDepth.get());
+        out.put("completed", completed.get());
+        out.put("ledger_delta", engine.ledger().size() - ledgerBefore);
+        out.put("dropped", burstCalls - completed.get());
+        out.put("drain_s", round3(drainS));
+        out.put("calls_per_s", round1(cps));
+        out.put("headroom_vs_50cps_peak", round1(cps / 50.0));
         return out;
     }
 

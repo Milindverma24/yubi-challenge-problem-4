@@ -169,8 +169,13 @@ class VachanApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary.total_agents", greaterThanOrEqualTo(1)));
 
-        mockMvc.perform(get("/v1/benchmark/report"))
+        var bench = mockMvc.perform(get("/v1/benchmark/report"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.report").isMap());
+                .andExpect(jsonPath("$.running").isBoolean());
+        // A fresh checkout may have no report yet; when one is on disk it must be served.
+        if (java.nio.file.Files.isRegularFile(java.nio.file.Path.of("reports/benchmark_report.json"))) {
+            bench.andExpect(jsonPath("$.report").isMap())
+                    .andExpect(jsonPath("$.report_source", org.hamcrest.Matchers.anyOf(is("disk"), is("live"))));
+        }
     }
 }

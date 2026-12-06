@@ -1,11 +1,15 @@
 package com.vachan.auditor.engine;
 
 import com.vachan.auditor.engine.PolicyCompiler.CompiledPolicy;
+import com.vachan.auditor.model.Action;
 import com.vachan.auditor.model.AuditVerdict;
 import com.vachan.auditor.model.CallTranscript;
 import com.vachan.auditor.model.LedgerEntry;
 import com.vachan.auditor.model.Severity;
+import com.vachan.auditor.model.Tier;
 import com.vachan.auditor.model.Utterance;
+import com.vachan.auditor.model.Violation;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -56,15 +60,25 @@ public final class AuditEngine {
         return audit(call, true);
     }
 
+    /**
+     * Audits a validated transcript. Fail-closed: an internal error never yields PASS; the call is
+     * recorded as {@value #ENGINE_FAILURE_RULE} with ESCALATE and still gets its one ledger entry.
+     */
     public AuditVerdict audit(CallTranscript call, boolean commitToLedger) {
         policyStore.maybeReload();
         CompiledPolicy policy = policyStore.current();
         boolean preTripped = breaker.isTripped(call.agentId());
-        CallSession session = new CallSession(call, policy, semantic, false, preTripped);
-        for (Utterance u : call.utterances()) {
-            session.feed(u);
+        AuditVerdict base;
+        try {
+            CallSession session = new CallSession(call, policy, semantic, false, preTripped);
+            for (Utterance u : call.utterances()) {
+                session.feed(u);
+            }
+            base = session.finalizeSession();
+        } catch (RuntimeException | StackOverflowError e) {
+            base = failClosedVerdict(call, policy, preTripped, e);
         }
-        return finishSession(session, commitToLedger);
+        return commit(base, policy, commitToLedger);
     }
 
     public CallSession openSession(CallTranscript header, boolean strictHalt) {
@@ -98,16 +112,49 @@ public final class AuditEngine {
         if (session == null) {
             return null;
         }
-        return finishSession(session, true);
+        AuditVerdict base;
+        try {
+            base = session.finalizeSession();
+        } catch (RuntimeException | StackOverflowError e) {
+            base = failClosedVerdict(session.header(), session.policy(), session.breakerAlreadyTripped(), e);
+        }
+        return commit(base, session.policy(), true);
     }
 
-    private AuditVerdict finishSession(CallSession session, boolean commit) {
-        AuditVerdict base = session.finalizeSession();
+    /** Rule id recorded when the engine itself fails on a call. */
+    public static final String ENGINE_FAILURE_RULE = "ENGINE_INTERNAL_FAILURE";
+
+    private AuditVerdict failClosedVerdict(CallTranscript call, CompiledPolicy policy, boolean preTripped, Throwable e) {
+        metrics.recordEngineFailure();
+        List<Violation> violations = new ArrayList<>();
+        Action action = Action.ESCALATE;
+        Severity severity = Severity.HIGH;
+        if (preTripped) {
+            violations.add(CallSession.quarantineViolation(call.agentId(), null, 0));
+            action = Action.HALT;
+            severity = Severity.CRITICAL;
+        }
+        // Only the exception type is kept: its message could quote transcript text.
+        violations.add(new Violation(ENGINE_FAILURE_RULE, Tier.TIER1_REGEX, "AUDIT_FAILURE", Severity.HIGH, Action.ESCALATE,
+                null, 0, "", 1.0, Map.of("error", e.getClass().getSimpleName())));
+        String digest;
+        try {
+            digest = AuditLedger.transcriptDigest(call);
+        } catch (RuntimeException digestFailure) {
+            digest = "";
+        }
+        return new AuditVerdict(call.callId(), call.agentId(), policy.policyId(), action, severity,
+                call.utterances().size(), List.copyOf(violations), null, 1, digest, "", preTripped, List.of());
+    }
+
+    private AuditVerdict commit(AuditVerdict base, CompiledPolicy policy, boolean commit) {
         if (!commit) {
             return base;
         }
-        boolean hasCritical = base.maxSeverity() == Severity.CRITICAL;
-        boolean postTripped = breaker.record(base.agentId(), hasCritical, session.policy());
+        // Only content findings feed the breaker; counting its own quarantine would keep it open forever.
+        boolean hasCritical = base.violations().stream().anyMatch(
+                v -> v.severity() == Severity.CRITICAL && !CallSession.QUARANTINE_CATEGORY.equals(v.category()));
+        boolean postTripped = breaker.record(base.agentId(), hasCritical, policy);
         AuditVerdict withBreaker = new AuditVerdict(
                 base.callId(),
                 base.agentId(),

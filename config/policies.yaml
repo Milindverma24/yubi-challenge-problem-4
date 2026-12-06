@@ -2,8 +2,8 @@
 # Declarative safety & compliance policy for autonomous financial voice agents.
 #
 # This file is the single source of truth for every rule the auditor enforces.
-# It is validated by `src/engine/policy.py` (pydantic) at load time and is
-# hot-reloadable: an edit is picked up atomically; an invalid edit is rejected
+# It is parsed and validated by `PolicyCompiler` (Java, Jackson YAML) at load
+# time and is hot-reloadable: an edit is picked up atomically; an invalid edit is rejected
 # and the last-known-good policy stays live (fail-safe, never fail-open).
 #
 # Patterns run against the *normalised* text view (NFKC, homoglyph-folded,

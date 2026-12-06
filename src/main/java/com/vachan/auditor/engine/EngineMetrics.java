@@ -21,6 +21,7 @@ public final class EngineMetrics {
     private final LongAdder utterancesTotal = new LongAdder();
     private final LongAdder violationsTotal = new LongAdder();
     private final LongAdder queueDrops = new LongAdder();
+    private final LongAdder engineFailures = new LongAdder();
     private final Map<Action, LongAdder> actionCounts = new ConcurrentHashMap<>();
     private final Map<String, LongAdder> ruleCounts = new ConcurrentHashMap<>();
 
@@ -53,6 +54,15 @@ public final class EngineMetrics {
         queueDrops.increment();
     }
 
+    /** An internal error that the engine turned into a fail-closed ESCALATE verdict. */
+    public void recordEngineFailure() {
+        engineFailures.increment();
+    }
+
+    public long engineFailures() {
+        return engineFailures.sum();
+    }
+
     public Map<String, Object> snapshot() {
         int[] copy;
         synchronized (this) {
@@ -78,6 +88,7 @@ public final class EngineMetrics {
         out.put("utterances_total", utterancesTotal.sum());
         out.put("violations_total", violationsTotal.sum());
         out.put("queue_drops", queueDrops.sum());
+        out.put("engine_failures", engineFailures.sum());
         out.put("actions", actions);
         out.put("rules", rules);
         out.put("latency_p50_us", Math.round(p50 * 100.0) / 100.0);

@@ -14,6 +14,7 @@ import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/pages.css";
 import "./styles/theme.css";
+import "./styles/livecall.css";
 import "./styles/landing.css";
 
 import { App } from "./App";

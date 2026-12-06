@@ -36,12 +36,14 @@ public final class TextNormalizer {
     private static final Pattern NON_WORD_OR_SPACE = Pattern.compile("[^\\w\\s.]");
     private static final Pattern FILLERS = Pattern.compile("\\b(?:uh+|um+|erm|hmm+|ah+)\\b");
     private static final Pattern SPACES = Pattern.compile("\\s+");
-    private static final Pattern LETTER_SPACE_RUN = Pattern.compile("(?:(?<=^)|(?<=\\s))(?:[a-z0-9](?:\\s+[a-z0-9]){2,})(?=$|\\s)");
     private static final Pattern LEET_WORD = Pattern.compile("^[a-z0-9]+$");
     private static final Pattern PAN_LIKE = Pattern.compile("^[a-z]{5}\\d{4}[a-z]$");
     private static final Pattern ORDINAL = Pattern.compile("^\\d+(?:st|nd|rd|th)$");
     private static final Pattern REDACT_PAN = Pattern.compile("(?i)(?<![A-Z0-9])[A-Z]{5}\\d{4}[A-Z](?![A-Z0-9])");
-    private static final Pattern REDACT_DIGITS = Pattern.compile("(?<!\\d)\\d(?:[\\s.\\-]*\\d){2,}(?!\\d)");
+    // A digit run: digits joined by spaces, dots or dashes. Only a character class repeats,
+    // which java.util.regex runs as a loop; a repeated group recurses per repetition and
+    // overflowed the stack on 10k-character inputs. Runs with fewer than 3 digits are kept.
+    private static final Pattern REDACT_DIGITS = Pattern.compile("(?<!\\d)\\d[\\d\\s.\\-]*\\d(?!\\d)");
     private static final Pattern DIGIT_SEP = Pattern.compile("(?<=\\d)[\\s.\\-]+(?=\\d)");
 
     private static final Map<Character, Character> CONFUSABLES = buildConfusables();
@@ -122,34 +124,95 @@ public final class TextNormalizer {
             return "";
         }
         String r = REDACT_PAN.matcher(raw).replaceAll("[PAN]");
-        r = REDACT_DIGITS.matcher(r).replaceAll("[NUM]");
+        Matcher digits = REDACT_DIGITS.matcher(r);
+        StringBuilder sb = new StringBuilder(r.length());
+        while (digits.find()) {
+            String run = digits.group();
+            int count = 0;
+            for (int i = 0; i < run.length(); i++) {
+                if (Character.isDigit(run.charAt(i))) {
+                    count++;
+                }
+            }
+            digits.appendReplacement(sb, count >= 3 ? "[NUM]" : Matcher.quoteReplacement(run));
+        }
+        digits.appendTail(sb);
+        r = sb.toString();
         if (r.length() > 160) {
             return r.substring(0, 159) + "…";
         }
         return r;
     }
 
+    /**
+     * Joins runs of three or more single-character tokens ("g u a r a n t e e d")
+     * when at least 60% of them are letters. A token scan rather than a regex: the
+     * equivalent pattern repeats a group and overflowed the stack on long inputs.
+     */
     private static String rejoinSpacedLetters(String s) {
-        Matcher m = LETTER_SPACE_RUN.matcher(s);
-        StringBuilder out = new StringBuilder(s.length());
-        while (m.find()) {
-            String run = m.group();
-            String[] parts = run.split("\\s+");
-            int alpha = 0;
-            for (String p : parts) {
-                char c = p.charAt(0);
+        int n = s.length();
+        StringBuilder out = new StringBuilder(n);
+        int copied = 0;
+        int i = 0;
+        int runStart = -1;
+        int runEnd = -1;
+        int runLen = 0;
+        int runAlpha = 0;
+        StringBuilder joined = new StringBuilder();
+        while (i <= n) {
+            int tokStart = i;
+            while (i < n && !isRegexSpace(s.charAt(i))) {
+                i++;
+            }
+            int tokEnd = i;
+            boolean single = tokEnd - tokStart == 1 && isRunChar(s.charAt(tokStart));
+            if (single) {
+                if (runLen == 0) {
+                    runStart = tokStart;
+                    joined.setLength(0);
+                    runAlpha = 0;
+                }
+                char c = s.charAt(tokStart);
+                joined.append(c);
+                runLen++;
+                runEnd = tokEnd;
                 if (c >= 'a' && c <= 'z') {
-                    alpha++;
+                    runAlpha++;
                 }
             }
-            if (parts.length >= 3 && (double) alpha / parts.length >= 0.6) {
-                m.appendReplacement(out, Matcher.quoteReplacement(String.join("", parts)));
-            } else {
-                m.appendReplacement(out, Matcher.quoteReplacement(run));
+            boolean atEnd = i >= n;
+            if ((!single || atEnd) && runLen > 0) {
+                if (runLen >= 3 && (double) runAlpha / runLen >= 0.6) {
+                    out.append(s, copied, runStart).append(joined);
+                    copied = runEnd;
+                }
+                runLen = 0;
+            }
+            if (atEnd) {
+                break;
+            }
+            while (i < n && isRegexSpace(s.charAt(i))) {
+                i++;
+            }
+            if (i >= n) {
+                if (runLen > 0 && runLen >= 3 && (double) runAlpha / runLen >= 0.6) {
+                    out.append(s, copied, runStart).append(joined);
+                    copied = runEnd;
+                }
+                break;
             }
         }
-        m.appendTail(out);
+        out.append(s, copied, n);
         return out.toString();
+    }
+
+    /** The characters {@code \\s} matches without UNICODE_CHARACTER_CLASS. */
+    private static boolean isRegexSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == 0x0B || c == '\f' || c == '\r';
+    }
+
+    private static boolean isRunChar(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
     }
 
     private static String foldLeetToken(String tok) {

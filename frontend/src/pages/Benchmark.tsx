@@ -43,7 +43,7 @@ export function Benchmark() {
             </span>
             {r && (
               <span className="t-12 ink-3">
-                {r.environment.platform.split("-with")[0]} · {r.environment.cpu_count} CPUs · Python {r.environment.python} · seed {r.environment.seed} · policy{" "}
+                {r.environment.platform.split("-with")[0]} · {r.environment.cpu_count} CPUs · {r.environment.runtime ?? `Python ${r.environment.python ?? "—"}`} · seed {r.environment.seed} · policy{" "}
                 <span className="mono">{r.environment.policy_version}</span>
               </span>
             )}
@@ -205,7 +205,7 @@ function Report({ r }: { r: BenchmarkReport }) {
               <table className="table dense">
                 <caption className="sr-only">Invariant gates from the benchmark</caption>
                 <tbody>
-                  {/* The same seven gates `make run` exits on (src/main.py), read from the stored report. */}
+                  {/* The same seven gates `make run` exits on (BenchmarkRunner.gates), read from the stored report. */}
                   <Check
                     ok={r.sample_data_audit ? r.sample_data_audit.ledger_ok : null}
                     label="Sample data: ledger valid"

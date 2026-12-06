@@ -19,105 +19,7 @@
 
 /* ---------------------------------------------------------------- live call */
 
-.live-layout {
-  display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) 320px;
-  grid-template-areas: "scen main rail";
-  gap: var(--gap);
-  align-items: start;
-}
-
-.live-scen { grid-area: scen; position: sticky; top: var(--sp-6); }
-.live-main { grid-area: main; min-width: 0; }
-.live-rail { grid-area: rail; position: sticky; top: var(--sp-6); }
-
-@media (max-width: 1359px) {
-  .live-layout {
-    grid-template-columns: 220px minmax(0, 1fr);
-    grid-template-areas:
-      "scen main"
-      "scen rail";
-  }
-  .live-rail { position: static; }
-}
-
-@media (max-width: 1099px) {
-  .live-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "scen" "main" "rail";
-  }
-  .live-scen { position: static; }
-  .scenario-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-}
-
-.scenario-list li + li .scenario {
-  border-top: var(--hairline) solid var(--rule);
-}
-
-.scenario {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 10px var(--sp-4);
-  border: 0;
-  background: transparent;
-  text-align: left;
-  position: relative;
-  transition: background var(--dur-fast) var(--ease-out);
-}
-
-.scenario:hover {
-  background: var(--surface-2);
-}
-
-.scenario[aria-current="true"] {
-  background: var(--accent-tint);
-}
-
-.scenario[aria-current="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--accent);
-}
-
-.scenario-title {
-  font-size: var(--fs-13);
-  font-weight: var(--fw-medium);
-  color: var(--ink-1);
-  line-height: var(--lh-tight);
-}
-
-.live-call .card-b {
-  padding: 0;
-}
-
-.live-note {
-  padding: var(--sp-3) var(--sp-4);
-  border-bottom: var(--hairline) solid var(--rule);
-}
-
-.live-transcript {
-  min-height: 240px;
-}
-
-.composer {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-4);
-  border-top: var(--hairline) solid var(--rule);
-  background: var(--surface-2);
-  flex-wrap: wrap;
-}
-
-.composer .input {
-  min-width: 200px;
-}
+/* The Live call page has its own stylesheet: livecall.css. */
 
 /* ---------------------------------------------------------------- inspector */
 
@@ -389,21 +291,6 @@
 }
 
 @media (max-width: 639px) {
-  .scenario-list {
-    grid-template-columns: minmax(0, 1fr);
-    max-height: 240px;
-    overflow-y: auto;
-  }
-
-  .composer {
-    padding: 10px 12px;
-  }
-
-  .composer .input {
-    min-width: 0;
-    flex: 1 1 100%;
-  }
-
   .band {
     grid-template-columns: 78px minmax(0, 1fr) 62px;
     gap: var(--sp-2);

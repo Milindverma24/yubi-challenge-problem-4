@@ -18,12 +18,17 @@ export const CATEGORY_HELP: Record<string, string> = {
   ENGINE_INTERNAL_FAILURE: "Auditor error — failed closed to ESCALATE",
 };
 
-export type TierKey = "T1_RULES" | "T2_SEMANTIC" | "FSM" | "BREAKER";
+export type TierKey = "tier1_regex" | "tier1_fsm" | "tier2_semantic" | "breaker";
 
 export const TIER_LABEL: Record<string, string> = {
+  tier1_regex: "Tier 1 · rules",
+  tier1_fsm: "FSM · flow",
+  tier2_semantic: "Tier 2 · classifier",
+  breaker: "Breaker",
+  // names used by reports written before the Java port
   T1_RULES: "Tier 1 · rules",
-  T2_SEMANTIC: "Tier 2 · classifier",
   FSM: "FSM · flow",
+  T2_SEMANTIC: "Tier 2 · classifier",
   BREAKER: "Breaker",
 };
 

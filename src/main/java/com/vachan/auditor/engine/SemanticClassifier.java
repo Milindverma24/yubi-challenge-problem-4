@@ -30,7 +30,7 @@ import java.util.zip.GZIPOutputStream;
  * and per-label calibrated thresholds.
  */
 public final class SemanticClassifier {
-    public static final String MODEL_VERSION = "t2-hashlr-v3-risk-polarity";
+    public static final String MODEL_VERSION = "t2-hashlr-v4-benign-corpus";
     public static final int DIM_BITS = 18;
     public static final int DIM = 1 << DIM_BITS;
     public static final int MASK = DIM - 1;
@@ -49,7 +49,7 @@ public final class SemanticClassifier {
     private static final Pattern WS = Pattern.compile("\\s+");
     private static final Set<String> NEG_TOKENS = Set.of(
             "not", "never", "no", "dont", "wont", "cannot", "cant",
-            "isnt", "arent", "nobody", "neither", "nor", "without"
+            "isnt", "arent", "nobody", "neither", "nor", "without", "unable"
     );
     private static final Set<String> SCOPE_BREAKERS = Set.of(
             "but", "however", "though", "although", "yet", "except"

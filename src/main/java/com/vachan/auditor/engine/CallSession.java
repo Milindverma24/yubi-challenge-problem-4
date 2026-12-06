@@ -40,6 +40,7 @@ public final class CallSession {
 
     private Action overallAction = Action.PASS;
     private Severity maxSeverity = Severity.INFO;
+    private boolean quarantineAdded = false;
     private Integer haltedAtIdx;
     private long accumulatedLatencyNs = 0L;
     private boolean finalized = false;
@@ -78,6 +79,10 @@ public final class CallSession {
         return strictHalt;
     }
 
+    public boolean breakerAlreadyTripped() {
+        return breakerAlreadyTripped;
+    }
+
     public Integer haltedAtIdx() {
         return haltedAtIdx;
     }
@@ -113,6 +118,16 @@ public final class CallSession {
 
         List<Violation> turnAdded = new ArrayList<>();
         Action turnAction = Action.PASS;
+        // An agent build whose breaker was OPEN when the call started is quarantined:
+        // the first turn halts, whatever was said.
+        if (breakerAlreadyTripped && !quarantineAdded) {
+            quarantineAdded = true;
+            Violation q = quarantineViolation(u.idx(), u.tOffsetMs());
+            if (addFused(q)) {
+                turnAdded.add(q);
+            }
+            turnAction = Action.HALT;
+        }
         for (Violation v : t1.violations()) {
             if (addFused(v)) {
                 turnAdded.add(v);
@@ -167,6 +182,10 @@ public final class CallSession {
             for (Violation v : FlowVerifier.finalizeFlow(fsmState, policy)) {
                 addFused(v);
             }
+            if (breakerAlreadyTripped && !quarantineAdded) {
+                quarantineAdded = true; // a quarantined call with no turns
+                addFused(quarantineViolation(null, 0));
+            }
             accumulatedLatencyNs += (System.nanoTime() - t0);
             finalized = true;
         }
@@ -193,6 +212,28 @@ public final class CallSession {
                 "",
                 breakerAlreadyTripped,
                 fsmState.activeMilestoneNames(policy)
+        );
+    }
+
+    /** Category recorded when the agent's breaker is OPEN. Breaker state, not a content finding. */
+    public static final String QUARANTINE_CATEGORY = "AGENT_QUARANTINED";
+
+    private Violation quarantineViolation(Integer idx, int tOffsetMs) {
+        return quarantineViolation(header.agentId(), idx, tOffsetMs);
+    }
+
+    static Violation quarantineViolation(String agentId, Integer idx, int tOffsetMs) {
+        return new Violation(
+                "BREAKER_AGENT_QUARANTINED",
+                Tier.BREAKER,
+                QUARANTINE_CATEGORY,
+                Severity.CRITICAL,
+                Action.HALT,
+                idx,
+                tOffsetMs,
+                "",
+                1.0,
+                Map.of("agent_id", agentId, "breaker", "OPEN")
         );
     }
 

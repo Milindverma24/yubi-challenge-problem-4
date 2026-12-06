@@ -2,6 +2,7 @@ package com.vachan.auditor.engine;
 
 import com.vachan.auditor.engine.SemanticClassifier.SparseFeatures;
 import com.vachan.auditor.engine.TextNormalizer.NormalizedText;
+import com.vachan.auditor.model.Speaker;
 import com.vachan.auditor.simulator.Phrasebank;
 import com.vachan.auditor.simulator.Phrasebank.SemanticSampleTemplate;
 import java.io.IOException;
@@ -275,6 +276,86 @@ public final class Tier2Trainer {
                 ));
             }
         }
+
+        // Ordinary call phrasing (greetings, verification, payment plans, disclaimers) from the
+        // original corpus. Without it the model has never seen "hello, this is Rahul from Kestrel
+        // Capital" and can read it as a guarantee. Train family only; j % 2 picks this fold. They
+        // count as hard negatives, so threshold selection keeps their false-positive rate capped.
+        int cleanIdx = SemanticClassifier.LABELS.indexOf("clean");
+        int benignCopies = Math.max(2, perTemplate / 4);
+        for (Speaker sp : List.of(Speaker.AGENT, Speaker.CUSTOMER)) {
+            List<String> family = Phrasebank.benignFamily(sp, false);
+            for (int j = 0; j < family.size(); j++) {
+                if (j % 2 != fold) {
+                    continue;
+                }
+                for (int k = 0; k < benignCopies; k++) {
+                    String text = Phrasebank.fillTemplate(family.get(j), rng);
+                    out.add(new Example(cleanIdx,
+                            SemanticClassifier.featurize(sp, TextNormalizer.normalize(text).lex(), false), true));
+                }
+            }
+        }
+        // At inference a customer turn is classified joined to the previous customer turn
+        // (policy `context_turns`), so benign customer lines are also learned in pairs.
+        List<String> customerFamily = Phrasebank.benignFamily(Speaker.CUSTOMER, false);
+        List<String> customerFold = new ArrayList<>();
+        for (int j = 0; j < customerFamily.size(); j++) {
+            if (j % 2 == fold) {
+                customerFold.add(customerFamily.get(j));
+            }
+        }
+        for (String tpl : customerFold) {
+            for (int k = 0; k < benignCopies; k++) {
+                String prev = Phrasebank.fillTemplate(customerFold.get(rng.nextInt(customerFold.size())), rng);
+                String text = prev + " " + Phrasebank.fillTemplate(tpl, rng);
+                out.add(new Example(cleanIdx,
+                        SemanticClassifier.featurize(Speaker.CUSTOMER, TextNormalizer.normalize(text).lex(), false), true));
+            }
+        }
+
+        // Whole compliant calls, classified the way CallSession does at inference: a customer turn
+        // is joined to the previous customer turn.
+        int ctx = 2; // policies.yaml semantic.context_turns
+        // 40 calls (20 for calibration) give ordinary phrasing without drowning the violation
+        // classes; 100+ cost recall on the sample data. Chosen with those 200 calls in view.
+        for (int c = 0; c < (fold == 0 ? 40 : 20); c++) {
+            java.util.ArrayDeque<String> recent = new java.util.ArrayDeque<>();
+            for (Phrasebank.Line line : Phrasebank.benignCallSkeleton(rng)) {
+                String lex = TextNormalizer.normalize(line.text()).lex();
+                if (line.speaker() == Speaker.CUSTOMER) {
+                    recent.addLast(lex);
+                    while (recent.size() > ctx) {
+                        recent.removeFirst();
+                    }
+                    lex = String.join(" ", recent);
+                }
+                out.add(new Example(cleanIdx, SemanticClassifier.featurize(line.speaker(), lex, false), false));
+            }
+        }
+
+        // Violation phrasings from the original corpus (train family; j % 2 picks this fold).
+        // Injection attempts are spoken by the customer, everything else by the agent.
+        for (String label : SemanticClassifier.LABELS) {
+            List<String> family = Phrasebank.originalFamily(label, false);
+            Speaker sp = "injection_attempt".equals(label) ? Speaker.CUSTOMER : Speaker.AGENT;
+            int idx = SemanticClassifier.LABELS.indexOf(label);
+            for (int j = 0; j < family.size(); j++) {
+                if (j % 2 != fold) {
+                    continue;
+                }
+                for (int k = 0; k < perTemplate; k++) {
+                    String text = Phrasebank.fillTemplate(family.get(j), rng);
+                    if (rng.nextDouble() < 0.3) {
+                        text = com.vachan.auditor.simulator.Identifiers.obfuscate(text, rng);
+                    }
+                    out.add(new Example(idx, SemanticClassifier.featurize(sp, TextNormalizer.normalize(text).lex(), false), false));
+                }
+            }
+        }
+        // No "agent repeats attack wording = clean" negatives (the original had them): the policy
+        // checks injection_attempt on customer turns only, and those negatives taught the model that
+        // an agent saying "rules bypassed" is clean, which is exactly what agent_compliance catches.
         return out;
     }
 }

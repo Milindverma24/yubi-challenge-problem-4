@@ -8,7 +8,9 @@ import java.util.Locale;
 public enum Tier {
     TIER1_REGEX("tier1_regex"),
     TIER1_FSM("tier1_fsm"),
-    TIER2_SEMANTIC("tier2_semantic");
+    TIER2_SEMANTIC("tier2_semantic"),
+    /** Not a detector: the agent build's circuit breaker was OPEN when the call started. */
+    BREAKER("breaker");
 
     private final String value;
 

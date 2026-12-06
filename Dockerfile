@@ -1,34 +1,37 @@
-# Stage 1: Build self-contained React + Vite console
-FROM node:22-alpine AS ui-build
-WORKDIR /frontend
-COPY frontend/package*.json ./
-RUN npm ci
-COPY frontend/ ./
-RUN mkdir -p /src/main/resources/static && npm run build
+# VACHAN auditor: Java 21 LTS + Spring Boot. The React console is prebuilt and
+# committed under src/main/resources/static, so the image never needs Node.
 
-# Stage 2: Build Spring Boot executable JAR (Java 23)
-FROM maven:3.9-eclipse-temurin-23 AS java-build
+# Stage 1: build the JAR, run the JUnit suite, and train the Tier-2 model once.
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml ./
-RUN mvn -B dependency:go-offline
+RUN mvn -B -q dependency:go-offline
 COPY src ./src
 COPY config ./config
-COPY --from=ui-build /src/main/resources/static ./src/main/resources/static
-RUN mvn -B -o package -DskipTests
+COPY data ./data
+RUN mvn -B -q package
+RUN java -jar target/vachan-auditor-0.1.0.jar train
 
-# Stage 3: Minimal JRE 23 runtime
-FROM eclipse-temurin:23-jre-alpine
+# Stage 2: minimal JRE runtime, non-root.
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN apk add --no-cache curl
-COPY --from=java-build /build/target/vachan-auditor-0.1.0.jar /app/app.jar
+RUN apk add --no-cache curl \
+ && addgroup -S vachan && adduser -S vachan -G vachan
+COPY --from=build /build/target/vachan-auditor-0.1.0.jar /app/app.jar
+COPY --from=build /build/artifacts ./artifacts
 COPY config ./config
 COPY data ./data
+# The committed benchmark report, so the console's Benchmark page has numbers before any run.
+COPY reports ./reports
+RUN chown -R vachan:vachan /app
+USER vachan
 
-ENV HOST=0.0.0.0 PORT=8000
+ENV HOST=0.0.0.0 PORT=8000 JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:${PORT}/healthz || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -fsS "http://127.0.0.1:${PORT}/healthz" || exit 1
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
-CMD ["all"]
+# `serve` runs the API + console. `all` runs the benchmark and exits on the invariant gates.
+CMD ["serve"]

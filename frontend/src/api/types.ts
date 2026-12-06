@@ -1,6 +1,6 @@
-// Response and request shapes for the FastAPI service in src/main.py.
-// They mirror src/models/schemas.py and the payload builders in
-// src/ui/service.py. Fields the console never reads are left out on purpose.
+// Response and request shapes for the Spring Boot API (VachanController and
+// AuditorService under src/main/java/com/vachan/auditor). Fields the console
+// never reads are left out on purpose. ApiEndpointsTest pins the same shapes.
 // The console never derives verdicts from these; it only displays them.
 
 export type ActionName = "PASS" | "FLAG" | "ESCALATE" | "HALT";
@@ -491,7 +491,9 @@ export interface BenchmarkAssumptions {
 
 export interface BenchmarkReport {
   environment: {
-    python: string;
+    /** e.g. "Java 21.0.5 · Spring Boot 3.4.5"; reports from the Python engine carry `python` instead. */
+    runtime?: string;
+    python?: string;
     platform: string;
     cpu_count: number;
     worker_processes: number;
