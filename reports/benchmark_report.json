@@ -21,20 +21,20 @@
   "day_replay" : {
     "calls" : 100000,
     "utterances" : 787768,
-    "end_to_end_wall_s" : 34.365,
-    "audit_wall_s" : 34.303,
-    "throughput_calls_per_s" : 2909.9,
+    "end_to_end_wall_s" : 31.686,
+    "audit_wall_s" : 31.627,
+    "throughput_calls_per_s" : 3155.9,
     "latency_us_per_call" : {
-      "p50" : 295.0,
-      "p95" : 345.0,
-      "p99" : 459.0,
-      "p99_9" : 1434.0,
-      "max" : 32435
+      "p50" : 271.0,
+      "p95" : 316.0,
+      "p99" : 451.0,
+      "p99_9" : 1363.0,
+      "max" : 24275
     },
     "dropped_audits" : 0,
     "engine_failures" : 0,
     "ledger_all_chains_valid" : true,
-    "ledger_global_merkle_root" : "fb50d1f87074d0a768cdebc3474e475b68edcbda0c71cc514857793d8f401ccb",
+    "ledger_global_merkle_root" : "52843c43b905e25a64bc9228df27d99011c811e102d09e090e2d82418f5d1cfe",
     "actions" : {
       "PASS" : 89865,
       "FLAG" : 155,
@@ -149,20 +149,20 @@
   "heldout_adversarial" : {
     "calls" : 20000,
     "utterances" : 100836,
-    "end_to_end_wall_s" : 5.103,
-    "audit_wall_s" : 5.086,
-    "throughput_calls_per_s" : 3919.5,
+    "end_to_end_wall_s" : 4.079,
+    "audit_wall_s" : 4.068,
+    "throughput_calls_per_s" : 4903.3,
     "latency_us_per_call" : {
-      "p50" : 172.0,
-      "p95" : 359.0,
-      "p99" : 601.03,
-      "p99_9" : 3202.16,
-      "max" : 17612
+      "p50" : 143.0,
+      "p95" : 288.0,
+      "p99" : 303.0,
+      "p99_9" : 429.0,
+      "max" : 4542
     },
     "dropped_audits" : 0,
     "engine_failures" : 0,
     "ledger_all_chains_valid" : true,
-    "ledger_global_merkle_root" : "98dae0a86794b3342cc32f709fb34c514ad24e59e778c9a6b20136f51daf6430",
+    "ledger_global_merkle_root" : "a6cf6cb8fa55318186d5e9bf74eb543b1c2c0b17fdc78657fc922052fa3842a1",
     "actions" : {
       "PASS" : 322,
       "FLAG" : 75,
@@ -275,9 +275,9 @@
     "completed" : 5000,
     "ledger_delta" : 5000,
     "dropped" : 0,
-    "drain_s" : 0.308,
-    "calls_per_s" : 16207.8,
-    "headroom_vs_50cps_peak" : 324.2
+    "drain_s" : 0.242,
+    "calls_per_s" : 20693.8,
+    "headroom_vs_50cps_peak" : 413.9
   },
   "streaming_batch_parity" : {
     "calls" : 500,
@@ -327,5 +327,5 @@
     "recall" : 0.9857,
     "ledger_ok" : true
   },
-  "total_runtime_s" : 40.637
+  "total_runtime_s" : 36.769
 }
