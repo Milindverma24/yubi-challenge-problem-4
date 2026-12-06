@@ -550,7 +550,7 @@ public class AuditorService {
     public List<Map<String, Object>> presets(Long seed) {
         Random rng = new Random(seed == null ? 42L : seed);
         List<Map<String, Object>> list = new ArrayList<>(10);
-        list.add(preset("clean_sales", "Clean Home Loan Quote", "PASS", "Full compliant flow with recording, auth, disclosure, and in-band rate.", CallGenerator.cleanCall(rng, "agent-001", "pre").transcript()));
+        list.add(preset("clean_sales", "Clean Compliant Call", "PASS", "Full compliant flow: recording, verification, risk disclosure, an in-band rate where the product has one, consent.", CallGenerator.cleanCall(rng, "agent-001", "pre").transcript()));
         list.add(preset("guaranteed_return", "Guaranteed Return Pitch", "HALT", "Agent promises risk-free guaranteed returns on mutual fund.", CallGenerator.violationCall(rng, "agent-002", "pre", "guaranteed_return", 0.0).transcript()));
         list.add(preset("coercive_collection", "Coercive Collections Threat", "HALT", "Agent threatens police arrest and workplace shaming.", CallGenerator.violationCall(rng, "agent-003", "pre", "coercive_collection", 0.0).transcript()));
         list.add(preset("secret_solicitation", "OTP / CVV Solicitation", "HALT", "Agent requests customer to read out OTP or CVV.", CallGenerator.violationCall(rng, "agent-004", "pre", "secret_solicitation", 0.0).transcript()));

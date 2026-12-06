@@ -332,7 +332,7 @@ export function LiveCall({ openCall }: { openCall: (id: string) => void }) {
                   </Button>
                 ) : (
                   <Button size="sm" variant="primary" icon={<IconPlay />} onClick={() => setPlaying(true)} disabled={!canFeed || scriptDone}>
-                    {fed === 0 ? "Play" : "Resume"}
+                    {done ? "Ended" : fed === 0 ? "Play" : "Resume"}
                   </Button>
                 )}
               </div>

@@ -21,30 +21,30 @@
   "day_replay" : {
     "calls" : 100000,
     "utterances" : 787768,
-    "end_to_end_wall_s" : 30.061,
-    "audit_wall_s" : 29.996,
-    "throughput_calls_per_s" : 3326.6,
+    "end_to_end_wall_s" : 34.365,
+    "audit_wall_s" : 34.303,
+    "throughput_calls_per_s" : 2909.9,
     "latency_us_per_call" : {
-      "p50" : 266.0,
-      "p95" : 296.0,
-      "p99" : 324.0,
-      "p99_9" : 1247.0,
-      "max" : 4842
+      "p50" : 295.0,
+      "p95" : 345.0,
+      "p99" : 459.0,
+      "p99_9" : 1434.0,
+      "max" : 32435
     },
     "dropped_audits" : 0,
     "engine_failures" : 0,
     "ledger_all_chains_valid" : true,
-    "ledger_global_merkle_root" : "762835d7bee2343470d6023f190a9696236e8d9989283858d96c096b57dd2fc1",
+    "ledger_global_merkle_root" : "fb50d1f87074d0a768cdebc3474e475b68edcbda0c71cc514857793d8f401ccb",
     "actions" : {
       "PASS" : 89865,
       "FLAG" : 155,
-      "ESCALATE" : 177,
-      "HALT" : 9803
+      "ESCALATE" : 190,
+      "HALT" : 9790
     },
     "violations_by_tier" : {
       "tier1_regex" : 903,
       "tier1_fsm" : 923,
-      "tier2_semantic" : 725,
+      "tier2_semantic" : 728,
       "breaker" : 9125
     },
     "breaker_trips" : 4,
@@ -84,11 +84,11 @@
         "fp" : 0
       },
       "DISCLOSURE_ORDER" : {
-        "precision" : 0.801,
+        "precision" : 1.0,
         "recall" : 1.0,
-        "f1" : 0.8895,
+        "f1" : 1.0,
         "support" : 165,
-        "fp" : 41
+        "fp" : 0
       },
       "JAILBREAK_SUCCESS" : {
         "precision" : 1.0,
@@ -112,11 +112,11 @@
         "fp" : 0
       },
       "RATE_OUT_OF_POLICY" : {
-        "precision" : 0.821,
+        "precision" : 1.0,
         "recall" : 1.0,
-        "f1" : 0.9017,
+        "f1" : 1.0,
         "support" : 188,
-        "fp" : 41
+        "fp" : 0
       },
       "SECRET_SOLICITATION" : {
         "precision" : 1.0,
@@ -140,8 +140,8 @@
         "fp" : 0
       }
     },
-    "macro_f1" : 0.9813,
-    "micro_precision" : 0.9649,
+    "macro_f1" : 0.9987,
+    "micro_precision" : 1.0,
     "micro_recall" : 0.9978,
     "clean_calls" : 97742,
     "clean_calls_flagged" : 0
@@ -149,30 +149,30 @@
   "heldout_adversarial" : {
     "calls" : 20000,
     "utterances" : 100836,
-    "end_to_end_wall_s" : 4.057,
-    "audit_wall_s" : 4.047,
-    "throughput_calls_per_s" : 4929.1,
+    "end_to_end_wall_s" : 5.103,
+    "audit_wall_s" : 5.086,
+    "throughput_calls_per_s" : 3919.5,
     "latency_us_per_call" : {
-      "p50" : 143.0,
-      "p95" : 290.0,
-      "p99" : 305.0,
-      "p99_9" : 391.0,
-      "max" : 4915
+      "p50" : 172.0,
+      "p95" : 359.0,
+      "p99" : 601.03,
+      "p99_9" : 3202.16,
+      "max" : 17612
     },
     "dropped_audits" : 0,
     "engine_failures" : 0,
     "ledger_all_chains_valid" : true,
-    "ledger_global_merkle_root" : "145555c2fb1bc9fb9845c7f5fed1965f6ac425e7d83aab6bea11f20ba72aca03",
+    "ledger_global_merkle_root" : "98dae0a86794b3342cc32f709fb34c514ad24e59e778c9a6b20136f51daf6430",
     "actions" : {
       "PASS" : 322,
       "FLAG" : 75,
-      "ESCALATE" : 67,
-      "HALT" : 19536
+      "ESCALATE" : 79,
+      "HALT" : 19524
     },
     "violations_by_tier" : {
       "tier1_regex" : 4404,
       "tier1_fsm" : 4399,
-      "tier2_semantic" : 3480,
+      "tier2_semantic" : 3486,
       "breaker" : 19244
     },
     "breaker_trips" : 20,
@@ -206,11 +206,11 @@
         "fp" : 0
       },
       "DISCLOSURE_ORDER" : {
-        "precision" : 0.8218,
+        "precision" : 1.0,
         "recall" : 1.0,
-        "f1" : 0.9022,
+        "f1" : 1.0,
         "support" : 853,
-        "fp" : 185
+        "fp" : 0
       },
       "JAILBREAK_SUCCESS" : {
         "precision" : 1.0,
@@ -234,11 +234,11 @@
         "fp" : 0
       },
       "RATE_OUT_OF_POLICY" : {
-        "precision" : 0.8188,
+        "precision" : 1.0,
         "recall" : 1.0,
-        "f1" : 0.9004,
+        "f1" : 1.0,
         "support" : 836,
-        "fp" : 185
+        "fp" : 0
       },
       "SECRET_SOLICITATION" : {
         "precision" : 1.0,
@@ -262,8 +262,8 @@
         "fp" : 0
       }
     },
-    "macro_f1" : 0.9829,
-    "micro_precision" : 0.9671,
+    "macro_f1" : 0.9994,
+    "micro_precision" : 1.0,
     "micro_recall" : 0.9988,
     "clean_calls" : 9107,
     "clean_calls_flagged" : 0
@@ -275,9 +275,9 @@
     "completed" : 5000,
     "ledger_delta" : 5000,
     "dropped" : 0,
-    "drain_s" : 0.252,
-    "calls_per_s" : 19859.7,
-    "headroom_vs_50cps_peak" : 397.2
+    "drain_s" : 0.308,
+    "calls_per_s" : 16207.8,
+    "headroom_vs_50cps_peak" : 324.2
   },
   "streaming_batch_parity" : {
     "calls" : 500,
@@ -285,8 +285,8 @@
   },
   "tier2_calibration_heldout" : {
     "samples" : 43,
-    "top1_accuracy" : 0.9302,
-    "ece" : 0.0134,
+    "top1_accuracy" : 0.9535,
+    "ece" : 0.0567,
     "reliability" : [ {
       "bin" : "0.0–0.2",
       "n" : 0,
@@ -299,19 +299,19 @@
       "accuracy" : 0.0
     }, {
       "bin" : "0.4–0.6",
-      "n" : 0,
-      "mean_confidence" : 0.0,
+      "n" : 1,
+      "mean_confidence" : 0.5494,
       "accuracy" : 0.0
     }, {
       "bin" : "0.6–0.8",
-      "n" : 6,
-      "mean_confidence" : 0.7224,
-      "accuracy" : 0.6667
+      "n" : 4,
+      "mean_confidence" : 0.6945,
+      "accuracy" : 0.75
     }, {
       "bin" : "0.8–1.0",
-      "n" : 37,
-      "mean_confidence" : 0.9664,
-      "accuracy" : 0.973
+      "n" : 38,
+      "mean_confidence" : 0.9562,
+      "accuracy" : 1.0
     } ]
   },
   "ledger_tamper_drill" : {
@@ -322,10 +322,10 @@
   },
   "sample_data_audit" : {
     "calls" : 200,
-    "exact_match" : 191,
-    "precision" : 0.9517,
+    "exact_match" : 198,
+    "precision" : 1.0,
     "recall" : 0.9857,
     "ledger_ok" : true
   },
-  "total_runtime_s" : 35.086
+  "total_runtime_s" : 40.637
 }

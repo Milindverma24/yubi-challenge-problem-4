@@ -28,14 +28,14 @@ The architecture is:
 ```
 Voice agent platform
     ↓  transcript (batch)  or  one turn at a time (live)
-FastAPI service  (src/main.py)
+Spring Boot service  (Java 21; com.vachan.auditor.api)
     ↓
-Audit engine     (src/engine/)
+Audit engine         (com.vachan.auditor.engine)
     ↓
 Hash-chained audit ledger (redacted, PII-free)
 
-React operator console — the only UI. Built from frontend/ into src/ui/,
-served as static files by the same FastAPI service, reads only the API.
+React operator console — the only UI. Built from frontend/ into
+src/main/resources/static/, served from the jar by the same service, reads only the API.
 ```
 
 
@@ -373,8 +373,9 @@ Model:
 
 - Hashed, speaker-conditioned unigrams, bigrams and character prefixes
 - A concept gazetteer with negation and risk-polarity tags
-- Softmax logistic regression trained in numpy; about 13 µs per turn
-- The two previous turns are used as context, so an injection split across turns is caught
+- Softmax logistic regression (float32 weights, seeded Adam training)
+- A customer turn is classified joined to the previous customer turn (`context_turns: 2`), so an injection split across turns is caught
+- Training corpus: the label templates, the original benign and violation phrase bank (training family only; every third template is held out), and 40 whole compliant calls classified the same way as at inference
 
 Labels:
 
@@ -508,7 +509,7 @@ On top of the chain:
 
 - Merkle root over all entries; an inclusion proof costs ⌈log₂ n⌉ hashes
 - HMAC checkpoint (length, head, MAC) for anchoring in WORM storage
-- Shards keep separate chains; a global Merkle root anchors the shard heads
+- One chain per process; appends are serialised by a single lock
 
 Editing, deleting or reordering any entry MUST be detected at that entry (I10).
 
@@ -517,7 +518,7 @@ Editing, deleting or reordering any entry MUST be detected at that entry (I10).
 19. POLICY — SINGLE SOURCE OF RULES
 ============================================================
 
-`src/config/policies.yaml` holds every rule:
+`config/policies.yaml` holds every rule (a copy is bundled in the jar as the fallback):
 
 - Product rate bands and rate context terms
 - Calling hours
@@ -528,7 +529,7 @@ Editing, deleting or reordering any entry MUST be detected at that entry (I10).
 - Breaker statistics
 - Tier 2 label routing and thresholds
 
-It is validated by a strict pydantic schema (extra = forbid).
+It is validated by `PolicyCompiler` (Jackson YAML, unknown fields rejected).
 The schema MUST reject:
 
 - Unknown FSM events
@@ -574,17 +575,17 @@ An internal error MUST NEVER produce PASS.
 
 Target: 100,000 calls a day; 1.16 calls/s on average, 50+ calls/s at peak.
 
-- AsyncAuditPipeline with a bounded queue. When it is full, producers wait. Calls are never dropped.
-- Benchmark shards are keyed by agent_id, so each breaker lives in one process and needs no cross-process locks.
-- gc.freeze() after warm-up cuts tail latency.
+- AsyncAuditPipeline: a fixed worker pool over a bounded queue. When the queue is full, the producer blocks (`queue.put`). Calls are never dropped.
+- The breaker keeps one sliding window per agent_id, each with its own lock, so agents never contend with each other.
+- An internal error on a call fails closed: ESCALATE with `ENGINE_INTERNAL_FAILURE`, and the call still gets its ledger entry.
 
-Measured (reports/benchmark_report.md):
+Measured (reports/benchmark_report.json, macOS, 8 cores):
 
 ```
-100k replay       ~4,600–6,600 calls/s, p50 ≈ 0.8 ms, p99 2.8–9 ms
+100k replay       ~2,900–3,300 calls/s on one thread, p50 ≈ 0.3 ms, p99 ≈ 0.5 ms
 dropped audits    0
-clean calls flagged  0 of 95,364
-5,000-call burst  drained, 0 dropped, ~35× peak headroom
+clean calls flagged  0 of 97,742
+5,000-call burst  256-slot queue, 0 dropped, ~16,000 calls/s drain (>300× peak)
 ```
 
 
@@ -651,8 +652,8 @@ name, stores it in the browser (localStorage) and shows it in the top bar.
 There is no password, because nothing is checked, and the screen says so.
 It is not access control: the API stays open exactly as described above.
 
-The HMAC checkpoint key is currently a fixed demo value in src/main.py.
-In production it MUST come from a secret store and be rotated.
+The HMAC checkpoint key comes from `VACHAN_HMAC_KEY` and falls back to a fixed
+demo value (application.yml). In production it MUST come from a secret store and be rotated.
 
 
 ============================================================
@@ -660,20 +661,20 @@ In production it MUST come from a secret store and be rotated.
 ============================================================
 
 The React + TypeScript console in `frontend/` is the ONLY user interface.
-There is no Python-rendered page, no template engine, and no second dashboard.
+There is no server-rendered page, no template engine, and no second dashboard.
 The same app renders the landing page at `/` (section 42), and every rule
 below applies to it too.
 
 ```
 frontend/  (React 19, TypeScript strict, Vite)
     ↓  make ui   (needs Node 20.19+ or 22.12+; a developer step only)
-src/ui/dashboard.html + src/ui/assets/   (committed build)
+src/main/resources/static/dashboard.html + assets/   (committed build)
     ↓
-FastAPI serves those files as-is:   GET /  → dashboard.html (no-cache)
-                                    /assets/* → hashed JS, CSS, fonts
-                                    /ui, /dashboard → 308 to /
+Spring Boot serves those files from the jar:  GET /  → dashboard.html (no-cache)
+                                              /assets/* → hashed JS, CSS, fonts
+                                              /ui, /dashboard → 308 to /
     ↓
-The same FastAPI app serves the API (section 22), unchanged.
+The same service serves the API (section 22), unchanged.
 ```
 
 `make run` and `docker build` / `docker run` MUST NOT need Node. The build is
@@ -827,27 +828,36 @@ focus returns to the row):
 28. LIVE CALL PAGE
 ============================================================
 
+A three-pane messenger. The call reads like a chat; every bubble carries the
+server's decision for that turn.
+
 ```
-+--------------+------------------------------------+-------------------+
-| Scenarios 11 | Clean Sales Call                   | LIVE DECISION     |
-|              | [1×][2×][4×] [Step] [Pause] [Reset]| (●) Hang up on    |
-| Clean Sales  |------------------------------------|     HALT          |
-|  ■ PASS      | Satisfies recording disclosure …   | ■ PASS  8/11 turns|
-| Card & Aadh. |------------------------------------+-------------------+
-|  ■ HALT      | #0 AGENT  …call is recorded…       | CONVERSATION      |
-| Secret sol.  |           [Recording disclosure]   | MILESTONES        |
-|  ■ HALT      | #3 CUSTOMER  date of birth … [NUM] | ■ RECORDING ✓ t0  |
-| Rate before  | #7 AGENT  rate would be [NUM] %    | ■ IDENTITY  ✓ t4  |
-|  risk        |           [Rate quoted]            | □ 3RD PARTY none  |
-|  ■ ESCALATE  | #8 (dimmed, not yet spoken)        +-------------------+
-| Blank call   |------------------------------------| Classifier on     |
-|  ■ OPEN      | [Agent|Customer] [type…] [Send]    | last turn         |
-|              |                       [End call]   | Secret sol. ─┼─ 0.01
-|              |                                    +-------------------+
-|   236 px     |              flexible              | Findings  0       |
-+--------------+------------------------------------+-------------------+
-                                                          320 px
++----------------+--------------------------------------+------------------+
+| Scenarios  11  | (FD) Clean Compliant Call   ● Ready  | Call information |
+| [Search…    ]  |   agent-001   [1×|2×|4×] Step Reset  |  (FD) agent-001  |
+|----------------|                       [ ▶ Play ]     |  fixed_deposit · |
+| (HL) Clean …   |--------------------------------------|  sales           |
+|  8 turns [PASS]|            ( Call started 09:44 )    |  Started · Policy|
+| (MF) Guarant…  |               ┌────────────────────┐ |------------------|
+|  3 turns [HALT]|               │ AGENT  …call is    │ | Verdict  ■ PASS  |
+| (FD) Rate bef… |               │ recorded…  [Rec.]  │ | (●) Hang up on   |
+|  [ESCALATE]    |               │ #0 0:00 PASS ✓     │ |     HALT         |
+|  …             |               └────────────────────┘ |------------------|
+| (+) Blank call | ┌───────────────────────────┐        | Milestones       |
+|                | │ CUSTOMER  date of birth … │        |------------------|
+|                | │ [NUM]   #2 0:03 PASS ✓    │        | Event timeline   |
+|                | └───────────────────────────┘        |------------------|
+|                |  Up next  #5 AGENT  rate would be …  | Classifier on    |
+|                |--------------------------------------| last turn        |
+|                | [Agent|Customer] [type a turn…] (→)  |------------------|
+|                |                          [End call]  | Findings  0      |
+|     300 px     |               flexible               |      336 px      |
++----------------+--------------------------------------+------------------+
 ```
+
+- Left: scenarios with a search box. Each row shows the product initials, turn count, the scenario note and its expected outcome (labelled "Expected outcome", not a verdict).
+- Middle: date-style chips mark the call start, a HALT and the end with its ledger number. Agent bubbles sit right (the side being audited), customer bubbles left. A bubble shows its index, time offset and decision badge; HALT, ESCALATE and FLAG add a coloured edge next to the badge word. Clicking a bubble opens the canonical form, rates heard and vetoes. Unsent turns wait under "Up next"; the first one can be streamed by clicking it.
+- Right: the call profile (agent, product, type, started, turns streamed, policy), the verdict with the hang-up toggle and a link to the trace, conversation milestones, an event timeline of turns that raised events or findings, classifier probabilities for the last turn against policy thresholds, and the findings list.
 
 Flow:
 
@@ -1002,7 +1012,7 @@ so false-positive behaviour can be shown too.
 |   every number on this page is an upper bound on real-world performance.|
 +------------------------------------------------------------------------+
 | SHOWING  Last `make run` report                                        |
-| Linux · 8 CPUs · Python 3.12 · seed 2026 · policy 2026.12-r1@…         |
+| Mac OS X · 8 CPUs · Java … · Spring Boot 3.4.5 · seed 2026 · policy …  |
 | Replay calls ──●── 5,000   Held-out calls ──●── 2,000   [Run here]     |
 +------------------------------------------------------------------------+
 | THROUGHPUT | LATENCY P50 | CLEAN FLAGGED | DROPPED | ROGUE CAUGHT | F1 |
@@ -1106,8 +1116,8 @@ Grid         12 columns, 16 px gutters (.grid12 > .c-N)
 ≥ 1280 px    full layouts (as drawn in sections 26–33)
 1100–1279    unequal splits (c-3 … c-9) stack to full width unless marked keep;
              c-6 pairs stay side by side; six-tile KPI rows wrap to 3 × 2
-1360 px      Live call: below this the right rail moves under the transcript
-< 1100 px    every column stacks; Live call becomes one column
+1279 px      Live call: below this the call information moves under the chat, in two columns
+< 1100 px    every column stacks (Live call keeps list + chat until 860 px, then one column)
 Checked at   1920, 1440, 1280 and 1024 px wide: no horizontal page scroll
 ```
 
@@ -1222,19 +1232,21 @@ The console handles:
 38. INVARIANTS (PROPERTY-TESTED)
 ============================================================
 
+Tests live in `src/test/java/com/vachan/auditor/` and draw their cases from fixed seeds.
+
 | # | Invariant | Test |
 |---|---|---|
-| I1 | Totality: any Unicode input yields a verdict, never an exception | test_invariants.py |
-| I2 | Redaction: no persisted string has a 3+ digit run | test_redaction_invariant |
-| I3 | Action = max over violations; halted_at = first HALT turn | test_action_algebra |
-| I4 | Adding a critical never lowers the action | test_critical_breach_is_monotone |
-| I5 | Determinism, and streaming ≡ batch | test_streaming_equals_batch |
-| I6 | Exactly one ledger entry per audit, under bursts | test_concurrency_scale.py |
-| I7 | Internal error → ESCALATE, never PASS | test_fail_closed |
-| I8 | A session keeps its policy snapshot across hot reloads | test_session_binds_policy_snapshot |
-| I9 | Breaker never trips below k; OPEN forces HALT; agents isolated | test_breaker_state_machine |
-| I10 | Any single ledger mutation is detected at that entry | test_any_single_mutation_is_detected |
-| I11 | 10k-char pathological inputs finish in < 1 s (no ReDoS) | test_pathological_inputs_are_bounded |
+| I1 | Totality: any Unicode input yields a verdict, never an exception | InvariantsPropertyTest.normalizeAndRedactAreTotal, engineIsTotalAndWritesExactlyOneLedgerEntryPerAudit |
+| I2 | Redaction: no persisted string has a 3+ digit run | redactionInvariantHoldsForEveryIdentifierKind, ApiEndpointsTest.auditedPiiNeverLeavesTheApiUnredacted |
+| I3 | Action = max over violations; halted_at = first HALT turn | actionIsTheMaximumOfItsViolationsAndHaltRecordsTheTurn |
+| I4 | Adding a critical never lowers the action | appendingACriticalBreachAlwaysHalts |
+| I5 | Determinism, and streaming ≡ batch | independentEnginesAgreeOnEveryVerdict, SemanticAndParityTest.streamingMatchesBatchAcrossFiftyGeneratedCalls |
+| I6 | Exactly one ledger entry per audit, under bursts | ConcurrencyAndBackpressureTest |
+| I7 | Internal error → ESCALATE, never PASS | anInternalErrorFailsClosedToEscalateAndStillCommits |
+| I8 | A session keeps its policy snapshot across hot reloads | anOpenSessionKeepsThePolicyItStartedWith |
+| I9 | Breaker never trips below k; OPEN forces HALT; agents isolated | anOpenBreakerForcesHaltOnCleanCalls, oneRogueAgentDoesNotQuarantineItsNeighbours, quarantineIsBreakerStateAndLetsTheBreakerHeal |
+| I10 | Any single ledger mutation is detected at that entry | everySingleLedgerMutationIsDetectedAtItsSeq |
+| I11 | 10k-char pathological inputs finish in < 1 s (no ReDoS) | pathologicalInputsFinishQuickly |
 
 `make run` MUST exit non-zero if any gate fails.
 
@@ -1244,11 +1256,11 @@ The console handles:
 ============================================================
 
 - No authentication or roles (section 23)
-- HMAC checkpoint key hard-coded for the demo
+- HMAC checkpoint key falls back to a demo value when `VACHAN_HMAC_KEY` is unset
 - Verdicts, open sessions and the ledger are in memory; a restart clears them
 - Synthetic data only; the generator and detectors share an author
-- Tier 2 recall on unseen phrasings is weakest for secret solicitation and jailbreak compliance (~0.85)
-- At 10× load the limits are Python CPU per turn and the single in-memory ledger writer. The path forward: agent_id-partitioned Kafka, stateless workers, a WORM ledger, and Tier 2 distilled from an offline LLM judge
+- Tier 2: one unseen refusal, "I am unable to bypass the verification process", escalates as possible jailbreak compliance (p ≈ 0.6). Paraphrased or obfuscated guarantees are the weakest category (recall 0.97–0.98)
+- At 10× load the limits are the single in-memory ledger writer and in-memory state. The path forward: agent_id-partitioned Kafka, stateless workers, a WORM ledger, and Tier 2 distilled from an offline LLM judge
 
 
 ============================================================
@@ -1286,12 +1298,12 @@ Source layout (`frontend/`):
 
 ```
 package.json, package-lock.json   exact versions only (no ^ or ~), lockfile committed
-vite.config.ts                    builds into ../src/ui (dashboard.html + assets/)
+vite.config.ts                    builds into ../src/main/resources/static (dashboard.html + assets/)
 dashboard.html                    Vite entry → <div id="root">
 src/main.tsx                      bundled fonts + tokens/base/components/pages CSS
 src/App.tsx                       shell, hash router, view transitions, keys 1–8, call drawer
 src/landing/                      landing page (section 42): pixel engine, scenes, previews
-src/api/types.ts                  response types mirroring the FastAPI models
+src/api/types.ts                  response types mirroring the Spring Boot API
 src/api/client.ts                 typed fetch client, SSE + polling + offline watchdog
 src/lib/                          formatting, labels, routes, toasts, hooks,
                                   session (demo sign-in), curve (monotone smoothing)
@@ -1308,24 +1320,24 @@ or component kit. Charts are plain SVG.
 Commands:
 
 ```
-make ui       npm ci → tsc --noEmit (strict) → vite build → src/ui/
-              then fails if src/ui references any external origin
+make ui       npm ci (if needed) → vite build → src/main/resources/static/
+              then fails if the build references any external origin
 make ui-dev   Vite on :5173, proxying /v1 and /healthz to make serve on :8000
-make serve    FastAPI on :8000 serves the committed build + the API
+make serve    Spring Boot on :8000 serves the committed build + the API
 ```
 
 Delivery:
 
-- The build output (`src/ui/dashboard.html` and the hashed files in `src/ui/assets/`) is committed. After any change under `frontend/`, run `make ui` and commit `src/ui/`.
-- `make run`, `docker build` and `docker run` never invoke Node. `.dockerignore` excludes `frontend/`; the image copies `src/`, `tests/` and `data/`, and the console arrives inside `src/ui/`.
+- The build output (`src/main/resources/static/dashboard.html` and the hashed files in `assets/`) is committed. After any change under `frontend/`, run `make ui` and commit that folder.
+- `make run`, `docker build` and `docker run` never invoke Node. `.dockerignore` excludes `frontend/`; the image builds the jar from `src/` (tests included), and the console arrives inside the jar.
 - `GET /` returns the shell with `Cache-Control: no-cache`. Asset names are content-hashed, so a rebuild is picked up on the next load.
 - `/ui`, `/ui/`, `/dashboard` and `/dashboard.html` 308-redirect to `/`.
 
-How the rules are checked (`tests/test_console_delivery.py`, run by `make run`):
+How the rules are checked (`ConsoleDeliveryTest`, run by `make run`):
 
 - `GET /` is the React shell, and every referenced asset and bundled font returns 200.
 - Legacy UI routes redirect to `/`.
-- No module under `src/` imports a template engine or Python UI framework (Jinja2, Flask, Streamlit, Gradio, Dash, NiceGUI, Panel, `HTMLResponse`, …), and none is pinned in the requirements.
+- No server-side template engine (Thymeleaf, FreeMarker, Velocity, Mustache) is on the classpath.
 - The committed build contains no external URL. The only allowed strings are the SVG namespace and React's error-decoder link inside thrown messages; neither is ever fetched.
 
 The no-invented-data rule (section 36) is upheld in review: every number on
