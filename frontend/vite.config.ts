@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react()],
   base: "/",
   build: {
-    outDir: "../src/ui",
+    outDir: "../src/main/resources/static",
     emptyOutDir: false,
     assetsDir: "assets",
     rollupOptions: { input: "dashboard.html" },
