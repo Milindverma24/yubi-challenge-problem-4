@@ -1,6 +1,7 @@
 package com.vachan.auditor.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Objects;
 
@@ -12,6 +13,12 @@ public record Utterance(
         @JsonProperty("t_offset_ms") int tOffsetMs,
         @JsonProperty("channel_confidence") double channelConfidence
 ) {
+    /** Ingest is strict, as in the original schema (extra = forbid): an unknown field is a 422, not silently dropped. */
+    @JsonAnySetter
+    void rejectUnknownField(String field, Object value) {
+        throw new IllegalArgumentException("unknown field: " + field);
+    }
+
     public static final int MAX_TEXT_LENGTH = 10_000;
 
     public Utterance {

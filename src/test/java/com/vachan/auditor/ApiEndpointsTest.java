@@ -169,7 +169,10 @@ class ApiEndpointsTest {
                 "{not json",
                 callJson("naive-time", "a", "sales", "personal_loan", "2026-12-05T11:30:00", "A: hi"),
                 callJson("bad id !", "a", "sales", "personal_loan", "2026-12-05T11:30:00+05:30", "A: hi"),
-                "{\"call_id\": \"x\", \"agent_id\": \"a\", \"started_at\": \"2026-12-05T11:30:00+05:30\", \"utterances\": [{\"idx\": 1, \"speaker\": \"agent\", \"text\": \"gap\", \"t_offset_ms\": 0}]}"}) {
+                "{\"call_id\": \"x\", \"agent_id\": \"a\", \"started_at\": \"2026-12-05T11:30:00+05:30\", \"utterances\": [{\"idx\": 1, \"speaker\": \"agent\", \"text\": \"gap\", \"t_offset_ms\": 0}]}",
+                // unknown fields are refused, at the call and at the turn level
+                "{\"call_id\": \"x\", \"agent_id\": \"a\", \"call_type\": \"sales\", \"product\": \"bond\", \"started_at\": \"2026-12-05T11:30:00+05:30\", \"utterances\": [], \"bogus\": 1}",
+                "{\"call_id\": \"x\", \"agent_id\": \"a\", \"call_type\": \"sales\", \"product\": \"bond\", \"started_at\": \"2026-12-05T11:30:00+05:30\", \"utterances\": [{\"idx\": 0, \"speaker\": \"agent\", \"text\": \"hi\", \"t_offset_ms\": 0, \"extra\": true}]}"}) {
             String out = postJson("/v1/audit", bad).andExpect(status().isUnprocessableEntity()).andReturn().getResponse().getContentAsString();
             assertThat(JSON.readTree(out).get("detail").asText()).isNotBlank();
         }

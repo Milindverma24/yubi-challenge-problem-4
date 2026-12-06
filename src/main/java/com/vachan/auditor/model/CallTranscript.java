@@ -1,6 +1,7 @@
 package com.vachan.auditor.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -15,6 +16,12 @@ public record CallTranscript(
         @JsonProperty("started_at") OffsetDateTime startedAt,
         @JsonProperty("utterances") List<Utterance> utterances
 ) {
+    /** Ingest is strict, as in the original schema (extra = forbid): an unknown field is a 422, not silently dropped. */
+    @JsonAnySetter
+    void rejectUnknownField(String field, Object value) {
+        throw new IllegalArgumentException("unknown field: " + field);
+    }
+
     public static final Pattern ID_PATTERN = Pattern.compile("^[A-Za-z0-9_\\-:.]{1,128}$");
     public static final int MAX_UTTERANCES = 2_000;
     public static final int MAX_PRODUCT_LENGTH = 64;
